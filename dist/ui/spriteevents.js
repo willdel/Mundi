@@ -1,6 +1,6 @@
 import { settings, saveSettings, esc, notify, ROOT_ID, state, toast } from '../core/store.js';
 import { safeUrl, scriptText } from '../core/safe.js';
-import { baseSpriteFolder, characters, ctx, currentChatId, fetchSprites } from '../st/bridge.js';
+import { baseSpriteFolder, characters, ctx, currentChatId, fetchSprites, uploadSprite } from '../st/bridge.js';
 import { ACT, INPUT } from './reg.js';
 const defaults = 'Hug | hug | I hug {character}.\nKiss | kiss | I kiss {character}.\nDance | dance | I invite {character} to dance with me.';
 const legacy = () => ctx().extensionSettings?.vn_npc_sprites;
@@ -187,6 +187,135 @@ export function eventList(list) {
 const title = (s) => s.replace(/^event_/i, '').replace(/_/g, ' ');
 const labelOf = (s) => 'event_' + s.replace(/^event_/i, '').toLowerCase();
 const button = (act, text, value = '', active = false) => '<button type="button" data-act="spr-' + act + '" data-v="' + esc(value) + '" aria-pressed="' + active + '" class="' + (active ? 'is-on' : '') + '">' + esc(text) + '</button>';
+// Keep a stable event key so changing a caption or media never breaks an existing directive.
+const savedEvents = (who) => settings().spriteEvents?.[who] ?? [];
+function eventChoices(who, files) {
+    const choices = new Map(eventList(files).map(e => [labelOf(e.label), e]));
+    for (const e of savedEvents(who))
+        choices.set(e.id, { label: e.id, path: '', caption: e.name });
+    return [...choices.values()];
+}
+export function updateInteraction(text, index, name, image, template) {
+    const lines = text.split(/\r?\n/);
+    const valid = lines.flatMap((line, i) => interactions(line).length ? [i] : []);
+    if (!template.includes('{character}') || /[\r\n]/.test(template))
+        throw Error('Use one line and include {character} in the message.');
+    if (name.startsWith('#') || /[|\r\n]/.test(name + image))
+        throw Error('Use a name and media label without | or a leading #.');
+    const line = [name, image, template].join(' | ');
+    if (index < 0)
+        lines.push(line);
+    else if (valid[index] !== undefined)
+        lines[valid[index]] = line;
+    else
+        throw Error('Reopen the interaction and try again.');
+    return lines.join('\n');
+}
+export async function saveEvent(who, previous, name, image, file, replace = false) {
+    const source = labelOf(image);
+    const id = previous ? labelOf(previous) : source;
+    const files = await fetchSprites(who, '');
+    const existing = eventChoices(who, files);
+    if (!previous && existing.some(e => labelOf(e.label) === id))
+        throw Error('This event already exists. Select it and choose Edit.');
+    if (file) {
+        if (!/^image\/(png|jpeg|webp|gif|avif)$/i.test(file.type) || !/^event_[\p{L}\p{N}_ -]+$/u.test(source))
+            throw Error('Choose an image and a media label without a file extension.');
+        if (files.some(e => key(e.label) === source) && !replace)
+            throw Error('Check Replace existing image to overwrite this label.');
+        await uploadSprite(who, source, file, source, '');
+        delete state.sprites[who];
+    }
+    else if (/\.(webm|mp4)$/i.test(source)) {
+        const path = '/characters/' + encodeURIComponent(baseSpriteFolder(who)) + '/' + encodeURIComponent(source);
+        if (!await videoExists(path))
+            throw Error('Video not found in the character folder: ' + source);
+    }
+    else if (!files.some(e => key(e.label) === source)) {
+        throw Error('No matching image. Choose an image to upload or enter an existing event label.');
+    }
+    const list = ((settings().spriteEvents ??= {})[who] ??= []);
+    const i = list.findIndex(e => e.id === id);
+    list[i < 0 ? list.length : i] = { id, name, image: source };
+    saveSettings();
+    return id;
+}
+let editor;
+ACT['spr-editor'] = el => {
+    const m = menu, root = document.getElementById(ROOT_ID);
+    if (!m || !root || editor || m.chat !== currentChatId())
+        return;
+    const events = m.page === 'events', index = el.dataset.v === 'edit' ? m.selected : -1;
+    const item = m.events?.[index], original = definitions(), action = interactions(original)[index];
+    const saved = item && savedEvents(m.who).find(e => e.id === labelOf(item.label));
+    const name = events ? item?.caption ?? (item ? title(item.label) : '') : action?.label ?? '';
+    const image = events ? saved?.image ?? item?.label ?? '' : action?.image ?? '';
+    const dialog = document.createElement('dialog');
+    editor = dialog;
+    dialog.className = 'mu-event-editor';
+    dialog.setAttribute('aria-labelledby', 'mu-editor-title');
+    const form = document.createElement('form');
+    form.innerHTML = '<h3 id="mu-editor-title">' + (index < 0 ? 'Add ' : 'Edit ') + (events ? 'event' : 'interaction') + '</h3>'
+        + '<small>' + (events ? 'For ' + esc(baseSpriteFolder(m.who)) : 'Available for all characters') + '</small>'
+        + '<label>Display name<input required name="caption" maxlength="80" placeholder="Wave goodbye"></label>'
+        + '<label>Event media<input required name="media" placeholder="wave or wave.webm"></label>'
+        + '<small>Use wave for event_wave.webp or wave.webm for an existing event_wave.webm.</small>'
+        + (events ? '<label>Upload an image (optional)<input name="picture" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label>'
+            + (item ? '<label><input type="checkbox" name="overwrite"> Replace existing image</label>' : '')
+            + (item ? '<small>Command label stays ' + esc(item.label) + '.</small>' : '')
+            : '<label>Message<textarea name="message" rows="3" required placeholder="I wave to {character}."></textarea></label><small>Include {character}. Saving does not send a message.</small>')
+        + '<div role="alert"></div><footer><button type="button">Cancel</button><button class="mu-primary" type="submit">Save</button></footer>';
+    const field = (n) => form.elements.namedItem(n);
+    field('caption').value = name;
+    field('media').value = image.replace(/^event_/i, '');
+    if (!events)
+        field('message').value = action?.template ?? '';
+    dialog.append(form);
+    const cancel = form.querySelector('button[type=button]');
+    const submit = form.querySelector('button[type=submit]');
+    cancel.onclick = () => dialog.close();
+    dialog.oncancel = e => { if (submit.disabled)
+        e.preventDefault(); };
+    dialog.onclose = () => { dialog.remove(); if (editor === dialog)
+        editor = undefined; };
+    dialog.onkeydown = e => e.stopPropagation();
+    form.onsubmit = async (e) => {
+        e.preventDefault();
+        if (submit.disabled || menu !== m || currentChatId() !== m.chat)
+            return;
+        const caption = field('caption').value.trim(), media = field('media').value.trim();
+        const error = form.querySelector('[role=alert]');
+        error.textContent = '';
+        submit.disabled = cancel.disabled = true;
+        try {
+            if (!caption || !/^[\p{L}\p{N}_ .-]+$/u.test(media) || !media.replace(/^event_/i, '').trim())
+                throw Error('Enter a display name and a media label without a folder path.');
+            if (events) {
+                const id = await saveEvent(m.who, item?.label, caption, media, field('picture').files?.[0], field('overwrite')?.checked);
+                m.events = eventChoices(m.who, await fetchSprites(m.who, ''));
+                m.selected = m.events.findIndex(entry => labelOf(entry.label) === id);
+            }
+            else {
+                if (definitions() !== original)
+                    throw Error('Interactions changed. Reopen the editor.');
+                const text = updateInteraction(original, index, caption, media, field('message').value.trim());
+                settings().spriteInteractions = text;
+                saveSettings();
+                m.selected = index < 0 ? interactions(text).length - 1 : index;
+            }
+            dialog.close();
+            notify();
+        }
+        catch (err) {
+            error.textContent = err instanceof Error ? err.message : String(err);
+        }
+        finally {
+            submit.disabled = cancel.disabled = false;
+        }
+    };
+    root.append(dialog);
+    dialog.showModal();
+};
 let menu;
 let sending = false;
 export function resetMenu() { menu = undefined; }
@@ -196,10 +325,12 @@ export function spriteOptions(who) {
         return '<strong>Sprite</strong>' + button('page', 'Events ›', 'events') + button('page', 'Interactions ›', 'interactions');
     const actions = interactions(definitions());
     const events = m.page === 'events';
-    const names = events ? m.events?.map(e => title(e.label)) : actions.map(a => a.label);
+    const names = events ? m.events?.map(e => e.caption ?? title(e.label)) : actions.map(a => a.label);
     const selected = names?.[m.selected];
     return button('back', '‹ Back') + '<strong>' + (events ? 'Events' : 'Interactions') + '</strong>'
         + '<div class="mu-sprite-sides" role="group" aria-label="Popup side">' + button('side', 'Left', 'left', side() === 'left') + button('side', 'Right', 'right', side() === 'right') + '</div>'
+        + button('editor', events ? '+ Add event' : '+ Add interaction', 'add')
+        + (selected ? button('editor', events ? 'Edit event' : 'Edit interaction', 'edit') : '')
         + (!names ? '<small>Loading…</small>' : !names.length ? (events ? '<small>No event_ images in this character’s main folder.</small>' : '<small>Add interactions in Settings › Game.</small>')
             : names.map((n, i) => button('pick', n, String(i), i === m.selected)).join(''))
         + (selected ? '<div class="mu-sprite-confirm">' + (!events ? '<small>' + esc(message(actions[m.selected].template, who)) + '</small>' : '')
@@ -215,7 +346,7 @@ ACT['spr-page'] = async (el) => {
     menu = m;
     notify();
     if (m.page === 'events') {
-        m.events = eventList(await fetchSprites(who, ''));
+        m.events = eventChoices(who, await fetchSprites(who, ''));
         if (m === menu)
             notify();
     }
@@ -234,6 +365,7 @@ function close(side) {
     document.getElementById('mu-event-' + side)?.remove();
 }
 export function clearSpriteEvents() {
+    editor?.close();
     close('left');
     close('right');
     resetMenu();
@@ -249,7 +381,10 @@ async function videoExists(path) {
 }
 async function show(who, image, slot, list) {
     const ticket = ++pending[slot], chat = currentChatId();
-    const label = labelOf(image);
+    const custom = savedEvents(who).find(e => e.id === labelOf(image));
+    const label = custom?.image ?? labelOf(image);
+    if (custom)
+        list = undefined;
     let video = '', poster = '';
     if (/^[\p{L}\p{N}_. -]+\.(mp4|webm)$/iu.test(label)) {
         const path = '/characters/' + encodeURIComponent(baseSpriteFolder(who)) + '/' + encodeURIComponent(label);
@@ -279,7 +414,7 @@ async function show(who, image, slot, list) {
     box.className = 'mu-event-popup';
     box.id = 'mu-event-' + slot;
     const bar = document.createElement('header');
-    bar.textContent = baseSpriteFolder(who) + ' · ' + title(image);
+    bar.textContent = baseSpriteFolder(who) + ' · ' + (custom?.name ?? title(image));
     const dismiss = document.createElement('button');
     dismiss.textContent = '×';
     dismiss.setAttribute('aria-label', 'Close ' + slot + ' popup');

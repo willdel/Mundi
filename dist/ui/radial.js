@@ -131,7 +131,7 @@ Object.assign(ACT, {
 // Any choice in the menu closes it.
 document.addEventListener('click', (e) => {
     const t = e.target;
-    if (!RAD.who)
+    if (!RAD.who || t.closest?.('.mu-event-editor'))
         return;
     if (t.closest?.('[data-rad]')) {
         setTimeout(() => { if (RAD.who) {

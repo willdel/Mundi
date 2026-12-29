@@ -119,7 +119,7 @@ Object.assign(ACT, {
 // Any choice in the menu closes it.
 document.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
-    if (!RAD.who) return;
+    if (!RAD.who || t.closest?.('.mu-event-editor')) return;
     if (t.closest?.('[data-rad]')) { setTimeout(() => { if (RAD.who) { RAD.who = ''; notify(); } }, 0); return; }
     if (!t.closest?.('.mu-sprite')) { RAD.who = ''; notify(); }
 }, true);

@@ -45,6 +45,7 @@ export interface LastPlayed { kind: 'world' | 'chat'; group?: string; avatar?: s
 export interface GameEntry { groupId: string; world: string; title: string; persona: string; created: number; last: number }
 export interface Settings {
     spriteAliases?: string; spritePositions?: Partial<Record<'left' | 'right', { x: number; y: number }>>;
+    spriteEvents?: Record<string, { id: string; name: string; image: string }[]>;
     spriteInteractions?: string; spriteSide?: 'left' | 'right';
     lang: string; openOnStart: boolean; ui: UiPrefs; games: GameEntry[]; lastGame: string | null;
     last: LastPlayed | null;   // what "Continue" opens: the last world save or scenario chat played in Mundi
