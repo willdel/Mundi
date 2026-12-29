@@ -4,6 +4,156 @@ import { baseSpriteFolder, characters, ctx, currentChatId, fetchSprites } from '
 import { ACT, INPUT } from './reg.js';
 const defaults = 'Hug | hug | I hug {character}.\nKiss | kiss | I kiss {character}.\nDance | dance | I invite {character} to dance with me.';
 const legacy = () => ctx().extensionSettings?.vn_npc_sprites;
+function point(p) {
+    if (Number.isFinite(p?.x) && Number.isFinite(p?.y))
+        return { x: p.x, y: p.y };
+}
+// Copy values once. Resetting a position or clearing aliases must survive a reload.
+export function importSpriteSettings() {
+    const s = settings(), old = legacy();
+    if (!old)
+        return;
+    let changed = false;
+    if (s.spriteAliases === undefined && typeof old.aliases === 'string') {
+        s.spriteAliases = old.aliases;
+        changed = true;
+    }
+    if (!s.spritePositions && (old.eventPositions || old.eventPosition)) {
+        s.spritePositions = { left: point(old.eventPositions?.left), right: point(old.eventPositions?.right ?? old.eventPosition) };
+        changed = true;
+    }
+    if (changed)
+        saveSettings();
+}
+const key = (s) => String(s ?? '').trim().toLocaleLowerCase();
+export function eventCharacter(name) {
+    const cards = characters(), wanted = key(name);
+    if (!wanted)
+        return;
+    const card = (n) => cards.find(c => key(c.name ?? c.data?.name) === n);
+    const exact = card(wanted);
+    if (exact)
+        return exact;
+    const aliases = new Map();
+    for (const line of (settings().spriteAliases ?? '').split(/\r?\n/)) {
+        const i = line.indexOf('=');
+        if (i > 0 && line.slice(i + 1).trim())
+            aliases.set(key(line.slice(0, i)), key(line.slice(i + 1)));
+    }
+    const target = aliases.get(wanted);
+    return target ? card(target) : undefined;
+}
+INPUT['spr-aliases'] = el => { settings().spriteAliases = el.value; saveSettings(); };
+ACT['spr-reset-positions'] = () => {
+    settings().spritePositions = {};
+    saveSettings();
+    for (const slot of ['left', 'right'])
+        document.getElementById('mu-event-' + slot)?.style.removeProperty('inset');
+    toast('Popup positions reset.', 'success');
+};
+function positionPopup(root, box, bar, slot) {
+    const place = (p) => {
+        if (!p)
+            return;
+        const bounds = root.getBoundingClientRect(), rect = box.getBoundingClientRect();
+        const scale = bounds.width / root.offsetWidth || 1;
+        const x = Math.max(0, Math.min(bounds.width - rect.width, p.x));
+        const y = Math.max(0, Math.min(bounds.height - rect.height, p.y));
+        box.style.inset = (y / scale) + 'px auto auto ' + (x / scale) + 'px';
+        return { x, y };
+    };
+    const restore = () => place(point(settings().spritePositions?.[slot]));
+    restore();
+    if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(restore);
+        observer.observe(root);
+        observer.observe(box);
+        observers[slot] = observer;
+    }
+    bar.title = 'Drag to move. Double-click to reset this popup.';
+    bar.ondblclick = () => {
+        delete settings().spritePositions?.[slot];
+        box.style.removeProperty('inset');
+        saveSettings();
+    };
+    bar.onpointerdown = e => {
+        if (e.button !== 0 || e.target.closest('button'))
+            return;
+        const rect = box.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
+        bar.setPointerCapture(e.pointerId);
+        let moved = false;
+        bar.onpointermove = p => {
+            if (p.pointerId !== e.pointerId || !bar.hasPointerCapture(p.pointerId))
+                return;
+            const bounds = root.getBoundingClientRect();
+            const next = place({ x: p.clientX - x - bounds.left, y: p.clientY - y - bounds.top });
+            if (next) {
+                (settings().spritePositions ??= {})[slot] = next;
+                moved = true;
+            }
+        };
+        bar.onlostpointercapture = () => {
+            bar.onpointermove = null;
+            if (moved)
+                saveSettings();
+        };
+    };
+}
+const observers = {};
+async function runEvent(args) {
+    if (!state.open || !['scene', 'chat'].includes(state.view))
+        return { ok: false, status: 'Open a Mundi scene first.' };
+    const card = eventCharacter(args.character);
+    if (!card)
+        return { ok: false, status: 'Unknown character or alias: ' + (args.character ?? '') };
+    const image = String(args.image ?? '').trim();
+    if (!image)
+        return { ok: false, status: 'Specify an event image.' };
+    const slot = key(args.slot) === 'left' ? 'left' : 'right';
+    const ok = !!await show(card.avatar, image, slot);
+    return { ok, status: ok ? 'Showing ' + image + ' for ' + card.name + ' on the ' + slot + '.' : 'Event unavailable: ' + image };
+}
+// Handle this single command before dialogue formatting or RPG checks. Never execute a command chain here.
+export async function composerEvent(raw) {
+    if (!/^\/vn-event(?:\s|$)/i.test(raw))
+        return false;
+    const args = {};
+    let tail = raw.slice(9).trim();
+    while (tail) {
+        const part = /^(character|image|slot)=(?:"([^"]*)"|'([^']*)'|([^\s"'|]+))(?=\s|$)/i.exec(tail);
+        if (!part) {
+            toast('Use /vn-event character="Name" image="hug" slot="left"', 'warn');
+            return true;
+        }
+        args[key(part[1])] = part[2] ?? part[3] ?? part[4];
+        tail = tail.slice(part[0].length).trim();
+    }
+    const result = await runEvent(args);
+    if (result.ok) {
+        if (state.composer.trim() === raw) {
+            state.composer = '';
+            notify();
+        }
+    }
+    else
+        toast(result.status, 'warn');
+    return true;
+}
+export function registerEventCommand() {
+    const c = ctx(), parser = c.SlashCommandParser;
+    if (!parser?.addCommandObject || !c.SlashCommand || !c.SlashCommandNamedArgument || !c.ARGUMENT_TYPE ||
+        document.getElementById('vn-event-launcher') || parser.commands?.['vn-event'] || parser.commands?.get?.('vn-event'))
+        return;
+    const arg = (name, description) => c.SlashCommandNamedArgument.fromProps({
+        name, description, typeList: [c.ARGUMENT_TYPE.STRING], isRequired: name !== 'slot',
+    });
+    parser.addCommandObject(c.SlashCommand.fromProps({
+        name: 'vn-event', callback: async (args) => (await runEvent(args)).status,
+        namedArgumentList: [arg('character', 'Card name or alias'), arg('image', 'Event label or video filename'), arg('slot', 'left or right (default)')],
+        helpString: 'Show media in Mundi: /vn-event character="Amy" image="hug" slot="left"',
+        returns: 'Event display status.',
+    }));
+}
 function definitions() {
     const prefs = settings();
     if (prefs.spriteInteractions === undefined && typeof legacy()?.interactionDefinitions === 'string') {
@@ -23,7 +173,11 @@ export function interactions(text) {
 export function spriteSettings() {
     return '<section><h3>Sprite interactions</h3><p>One per line: name | event | message. Include {character} in each message.</p>'
         + '<textarea class="mu-sprite-defs" rows="6" data-input="spr-defs" data-focus="spr-defs" aria-label="Sprite interactions">' + esc(definitions()) + '</textarea>'
-        + '<small>Use hug for event_hug.webp, or hug.webm for a video. Click a sprite to choose the popup side.</small></section>';
+        + '<small>Use hug for event_hug.webp, or hug.webm for a video. Click a sprite to choose the popup side.</small>'
+        + '<h3>Character aliases</h3><p>One alias per line, for example Liz = Elizabeth Bennet. Card names take priority.</p>'
+        + '<textarea class="mu-sprite-defs" rows="4" data-input="spr-aliases" data-focus="spr-aliases" aria-label="Character aliases">' + esc(settings().spriteAliases ?? '') + '</textarea>'
+        + '<small>/vn-event character="Liz" image="hug" slot="left"</small>'
+        + '<p>Drag a popup by its title to remember its position.</p><button data-act="spr-reset-positions">Reset popup positions</button></section>';
 }
 INPUT['spr-defs'] = el => { settings().spriteInteractions = el.value; saveSettings(); };
 export function eventList(list) {
@@ -75,6 +229,8 @@ ACT['spr-side'] = el => { settings().spriteSide = el.dataset.v === 'left' ? 'lef
 const pending = { left: 0, right: 0 };
 function close(side) {
     pending[side]++;
+    observers[side]?.disconnect();
+    delete observers[side];
     document.getElementById('mu-event-' + side)?.remove();
 }
 export function clearSpriteEvents() {
@@ -150,20 +306,8 @@ async function show(who, image, slot, list) {
     else
         box.append(img);
     root.append(box);
-    bar.onpointerdown = e => {
-        if (e.target === dismiss)
-            return;
-        const rect = box.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
-        bar.setPointerCapture(e.pointerId);
-        bar.onpointermove = p => {
-            if (!bar.hasPointerCapture(p.pointerId))
-                return;
-            const bounds = root.getBoundingClientRect(), scale = bounds.width / root.offsetWidth || 1;
-            box.style.inset = 'auto';
-            box.style.left = Math.max(0, Math.min(bounds.width - rect.width, p.clientX - x - bounds.left)) / scale + 'px';
-            box.style.top = Math.max(0, Math.min(bounds.height - rect.height, p.clientY - y - bounds.top)) / scale + 'px';
-        };
-    };
+    positionPopup(root, box, bar, slot);
+    return true;
 }
 ACT['spr-perform'] = async () => {
     const m = menu;
@@ -202,9 +346,9 @@ export function receivedEvent(id) {
         return;
     for (const match of String(m.mes ?? '').matchAll(/<vn-event\b([^>]*)>/gi)) {
         const attrs = Object.fromEntries([...match[1].matchAll(/([\w-]+)\s*=\s*(["'])(.*?)\2/g)].map(a => [a[1].toLowerCase(), a[3].trim()]));
-        const card = characters().find(c => c.name?.toLowerCase() === attrs.character?.toLowerCase());
+        const card = eventCharacter(attrs.character);
         if (card && attrs.image)
-            void show(card.avatar, attrs.image, attrs.slot === 'left' ? 'left' : 'right');
+            void show(card.avatar, attrs.image, key(attrs.slot) === 'left' ? 'left' : 'right');
     }
 }
 const videos = new Map();

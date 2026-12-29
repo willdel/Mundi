@@ -1,4 +1,4 @@
-import { clearSpriteEvents, receivedEvent } from './ui/spriteevents.js';
+import { clearSpriteEvents, receivedEvent, importSpriteSettings, registerEventCommand } from './ui/spriteevents.js';
 // Mundi: an open-world RPG creator for SillyTavern. Entry point: waits for SillyTavern, mounts the screen,
 // adds the launcher and follows SillyTavern's events (generation, streaming, chat changes).
 import { ctx, on, scenarioOpen, openChatRef, chat, deleteMessageAt } from './st/bridge.js';
@@ -174,6 +174,8 @@ async function init() {
     settings();
     await Promise.all([loadAllWorlds(), setLang((settings() as any).uiLang ?? 'en')]);
     mount();
+    importSpriteSettings();
+    registerEventCommand();
     installSfx();
     addLauncher();
     addSettingsBlock();

@@ -1,4 +1,4 @@
-import { spritePicture } from './spriteevents.js';
+import { composerEvent, spritePicture } from './spriteevents.js';
 // The scene: the place, the people in it (Expressions sprites), the conversation and the composer.
 // The conversation IS the group chat: generation, streaming, swipes, regenerate, continue, impersonate,
 // editing and deleting all use SillyTavern's own functions.
@@ -455,6 +455,7 @@ Object.assign(ACT, {
     send: async () => {
         const raw = state.composer.trim();
         if (!raw) return;
+        if (raw.startsWith('/') && await composerEvent(raw)) return;
         const text = shapeLine(raw);
         const g0 = game(); const w0 = g0 && getWorld(g0.world);
         // alone: nobody is called into the scene; the hidden narrator describes the place, the time and the feelings
