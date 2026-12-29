@@ -1,6 +1,7 @@
-// Click a character's sprite: a radial menu around them with what you can do with them in the scene; Their card opens
-// their page in People. What they wear isn't yours to pick: the game dresses them for the place (sim/dress.ts).
-import { esc, game, notify } from '../core/store.js';
+import { canWear, manualOutfit, wearOf } from '../sim/dress.js';
+import { ensureOutfit } from '../sim/game.js';
+import { outfitsOf, outfitLabel } from './outfits.js';
+import { esc, game, notify, state, SAVE, saveGame, toast } from '../core/store.js';
 import { getWorld } from '../core/world.js';
 import { ACT } from './reg.js';
 import { icon } from './icons.js';
@@ -31,6 +32,61 @@ function actions(g, w, r) {
     out.push(btn('pc-open', r.avatar, 'user', 'Their card'));
     return out;
 }
+// Keep the wardrobe scrollable even for cards with many expression folders.
+function wardrobe(g, w, avatar) {
+    if (SAVE.readOnly)
+        return '';
+    const selected = manualOutfit(g, w, avatar);
+    const names = new Map();
+    const local = outfitsOf(avatar);
+    for (const o of [...(local ?? []), ...wearOf(g, w, avatar).map(([n]) => n), selected]) {
+        if (o && canWear(g, w, avatar, o))
+            names.set(o.toLowerCase(), o);
+    }
+    const choice = (label, o) => {
+        const active = selected === o;
+        const attr = o === undefined ? 'data-auto="1"' : 'data-o="' + esc(o) + '"';
+        return '<button data-rad="l" data-act="spr-outfit" data-who="' + esc(avatar) + '" ' + attr
+            + ' aria-pressed="' + active + '" class="' + (active ? 'is-on' : '') + '"><span>'
+            + esc(label) + '</span>' + (active ? ' ✓' : '') + '</button>';
+    };
+    return '<div class="mu-rad-side mu-wardrobe" role="group" aria-label="Outfit"><strong>Outfit</strong>'
+        + choice('Automatic') + choice('Usual clothes', '')
+        + [...names.values()].map(o => choice(outfitLabel(o), o)).join('')
+        + (local === null ? '<small>Looking for outfits…</small>' : '') + '</div>';
+}
+const selections = new Map();
+async function selectOutfit(el) {
+    const g = game(), w = g && getWorld(g.world), who = el.dataset.who;
+    if (!g || !w || !who || SAVE.readOnly)
+        return;
+    const o = el.dataset.auto ? undefined : el.dataset.o;
+    const request = Symbol();
+    selections.set(who, request);
+    if (o) {
+        if (!canWear(g, w, who, o))
+            return;
+        const bundled = wearOf(g, w, who).some(([n]) => n === o);
+        if (!bundled && !outfitsOf(who)?.includes(o) && manualOutfit(g, w, who) !== o)
+            return;
+        if (bundled) {
+            const ok = await ensureOutfit(w, who, o);
+            if (game() !== g || selections.get(who) !== request || SAVE.readOnly || !canWear(g, w, who, o))
+                return;
+            if (!ok) {
+                toast('Could not load this outfit.', 'warn');
+                return;
+            }
+        }
+    }
+    if (o === undefined)
+        delete g.manualOutfits?.[who];
+    else
+        (g.manualOutfits ??= {})[who] = o;
+    delete state.sprites[who]; // Also let the player retry a folder after adding missing pictures.
+    saveGame();
+    notify();
+}
 // Puts the buttons on an arc: angle from top to bottom.
 const arc = (items) => {
     const n = items.length, step = n > 1 ? Math.min(17, 100 / (n - 1)) : 0;
@@ -45,10 +101,11 @@ export function radialHtml(avatar, r) {
     if (!g || !w)
         return '';
     const right = r ? actions(g, w, r) : [];
-    if (!right.length)
+    const left = wardrobe(g, w, avatar);
+    if (!right.length && !left)
         return '';
     return `<div class="mu-radial" role="menu" aria-label="${esc(r?.name ?? String(charOf(avatar)?.name ?? ''))}">
-        <div class="mu-rad-side is-right">${arc(right)}</div></div>`;
+        ${left}<div class="mu-rad-side is-right">${arc(right)}</div></div>`;
 }
 // The open menu goes over the chat box, but the sprites stay under it (their pictures would cover the text). So the
 // menu is drawn in a layer of its own above the box: a copy of the sprite's slot (same classes and place, so the
@@ -58,6 +115,7 @@ export function radialLayer(avatar, r, style, inner) {
     return menu ? `<div class="mu-sprites mu-rad-layer"><figure class="mu-sprite is-menu" style="${style}">${inner}${menu}</figure></div>` : '';
 }
 Object.assign(ACT, {
+    'spr-outfit': selectOutfit,
     'spr-menu': (el, e) => {
         if (e?.target?.closest?.('.mu-radial'))
             return;

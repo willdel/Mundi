@@ -293,7 +293,7 @@ async function saveChar(avatar: string) {
 
 /* ---------- expressions: one picture per emotion, in the character's sprite folder ---------- */
 
-// Outfits: the usual sprites, or a subfolder (pajamas, swimsuit…). The game decides when they wear one, not you.
+// Outfits: the usual sprites, or a subfolder (pajamas, swimsuit…).
 const EO = { outfit: '', name: '' };
 function outfitBar(avatar: string) {
     const list = outfitsOf(avatar) ?? []; const saved = savedOutfits(avatar);
@@ -301,7 +301,7 @@ function outfitBar(avatar: string) {
         <button class="mu-chip ${EO.outfit ? '' : 'is-on'}" data-act="lib-outfit" data-o="">Usual</button>
         ${list.map(o => `<span class="mu-chip-wrap"><button class="mu-chip ${EO.outfit.toLowerCase() === o.toLowerCase() ? 'is-on' : ''}" data-act="lib-outfit" data-o="${esc(o)}">${esc(outfitLabel(o))}</button>${saved.includes(o) ? `<button class="mu-ghost mu-ibtn" data-act="lib-outfit-del" data-o="${esc(o)}" title="Forget this outfit (the pictures stay)">${icon('x')}</button>` : ''}</span>`).join('')}</div>
         <div class="mu-lib-searchrow"><input type="text" placeholder="New outfit (a folder name, like pajamas)" value="${esc(EO.name)}" data-input="lib-outfit-name" data-focus="lib-outfit-name">${btn('lib-outfit-add', 'plus', 'Add')}</div>
-        <small class="mu-muted">An outfit is a subfolder of their Expressions folder${EO.outfit ? ` (<span data-notr>${esc(baseSpriteFolder(avatar))}/${esc(EO.outfit)}</span>)` : ''}. Upload its pictures here; in the game, the place and the moment decide what they wear.</small>
+        <small class="mu-muted">An outfit is a subfolder of their Expressions folder${EO.outfit ? ` (<span data-notr>${esc(baseSpriteFolder(avatar))}/${esc(EO.outfit)}</span>)` : ''}. Upload pictures here. Click their sprite in a game to choose an outfit or switch back to Automatic.</small>
         ${boldRow(avatar)}</div>`;
 }
 // How bold they go, and how bold the outfit shown is: a Home's room dress code is followed only that far

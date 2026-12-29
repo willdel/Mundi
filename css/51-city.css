@@ -27,6 +27,12 @@
 #mundi-root .mu-rad-side > button.is-on { background: color-mix(in srgb, var(--accent, #3b82f6) 70%, rgba(18, 24, 38, .5)) !important; border-color: rgba(255, 255, 255, .5) !important; }
 #mundi-root .mu-rad-side > button[aria-disabled="true"] { opacity: .5; }
 #mundi-root .mu-rad-side > button .mu-ic { width: 15px; height: 15px; }
+#mundi-root .mu-wardrobe { position: absolute; right: 67%; top: 31%; transform: translateY(-50%); display: grid; gap: 5px;
+    width: clamp(120px, 16vw, 180px); max-height: min(55vh, 60%); overflow-y: auto; overscroll-behavior: contain;
+    pointer-events: auto; padding: 10px; border-radius: 15px; background: rgba(18,24,38,.9); color: white; text-align: center; }
+#mundi-root .mu-wardrobe > button { position: static; justify-content: space-between; animation: none; white-space: normal; text-align: left; }
+#mundi-root .mu-wardrobe > button span { overflow-wrap: anywhere; }
+#mundi-root[data-mobile] .mu-wardrobe { right: 52%; width: 110px; }
 @keyframes mu-rad-in { from { opacity: 0; scale: .6; } }
 #mundi-root[data-mobile] .mu-rad-side > button { font-size: 11px; padding: 5px 9px !important; }
 #mundi-root .mu-outfits { display: grid; gap: 8px; margin: 4px 0 14px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .08); }

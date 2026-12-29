@@ -1,4 +1,4 @@
-// What people wear in the scene, from the game rather than by hand. Home: a dress code per room ("swimsuit" at the
+// Automatic clothing rules. Home: a dress code per room ("swimsuit" at the
 // pool, "pajamas" in the bedrooms), which each person follows only as far as their comfort goes (their card's, set in
 // Library › Expressions with how bold each of their outfits is; never undressed by it). Any world with adult content
 // on: the people doing a private action with you (a night at a love hotel, a bath for two) wear their "naked" outfit
@@ -7,9 +7,8 @@
 // that kind, chosen by how bold it is (its level, ExampleCharacter.wear) against how bold they go (their comfort:
 // in public, or one more in private with someone close); a scripted code sets the level itself. Whoever has an outfit
 // with that name (a subfolder of their Expressions folder) wears it; when the code no longer holds for them (another
-// room, the action over, gone from the scene) the outfit it put on comes off again. You don't pick what the world's
-// people wear: with the dress system on, someone here in an outfit nothing calls for changes back into their own
-// clothes. The AI is told what they wear. On top of all that, what the story says someone has on (sim/storydress.ts:
+// room, the action over, gone from the scene) the outfit it put on comes off again. Manual choices override the scene sprite
+// and prompt without changing the underlying automatic selection. On top of all that, what the story says someone has on (sim/storydress.ts:
 // undressing in a private place, changing at home) wins while the codes stay as they were when it said so.
 import { cfg, state, adultOn, nowAbs, type Save } from '../core/store.js';
 import { isScenario, systemOn, type WorldDef, type DressDef, type WearDef, type ExampleCharacter } from '../core/world.js';
@@ -251,13 +250,27 @@ export function applyDress(g: Save, w: WorldDef, has: (avatar: string, code: str
         if (match) {
             if (cur.toLowerCase() !== match.toLowerCase()) { wearOutfit(a, match); worn[a] = match; delete (state.sprites as any)[a]; changed = true; }
         } else if (worn[a] || (cur && on && here.includes(a))) {
-            // what they wear is the game's to say, not yours: with the dress system on, an outfit nothing here calls
-            // for (put on by hand, through /costume or the sprite menu of older versions) comes off too
+            // Remove obsolete automatic folders. Manual outfits are scoped to the save.
             if (cur && (on || cur.toLowerCase() === worn[a]?.toLowerCase())) { wearOutfit(a, ''); delete (state.sprites as any)[a]; changed = true; }
             delete worn[a];
         }
     }
     return changed;
+}
+
+export function canWear(g: Save, w: WorldDef, avatar: string, name: string): boolean {
+    if (!name) return true;
+    if (name === '.' || name === '..' || /[\\/:*?"<>|]/.test(name)) return false;
+    const key = name.toLowerCase();
+    const wear = exOf(g, w, avatar)?.wear ?? {};
+    const canonical = Object.keys(wear).find(o => o.toLowerCase() === key) ?? name;
+    return tierLink.outfit(g, avatar, canonical) && (adultOn(g) ||
+        (!adultWear(wear[canonical]) && outfitLevel(g, w, avatar, canonical) < 4));
+}
+
+export function manualOutfit(g: Save, w: WorldDef, avatar: string): string | undefined {
+    const o = g.manualOutfits?.[avatar];
+    return typeof o === 'string' && canWear(g, w, avatar, o) ? o : undefined;
 }
 
 /* ---------- for the AI ---------- */
@@ -267,9 +280,17 @@ const KIND_LINE: Record<string, string> = { swim: 'In swimwear', yukata: 'In yuk
 // What people here wear: what the story put on them, then because of a code (a Home's room; elsewhere each person's
 // outfit in words, and how bold it is for them: above their public comfort, explicit, or at ease being looked at).
 export function dressLine(g: Save, w: WorldDef): string {
-    const story = sceneHere(g, w).map(r => [r, needFor(g, w, r.avatar)?.outfit] as const).filter((x): x is readonly [typeof x[0], string] => !!x[1]);
+    const skip = new Set<string>(), manual: string[] = [];
+    if (g.manualOutfits) for (const r of sceneHere(g, w)) {
+        const o = manualOutfit(g, w, r.avatar);
+        if (o === undefined) continue;
+        skip.add(r.avatar);
+        manual.push(r.name + ' ' + (o ? storyWords(g, w, r.avatar, o) : 'in their usual clothes'));
+    }
+    const story = sceneHere(g, w).filter(r => !skip.has(r.avatar)).map(r => [r, needFor(g, w, r.avatar)?.outfit] as const).filter((x): x is readonly [typeof x[0], string] => !!x[1]);
     const told = story.length ? `What they have on now, as the story left it: ${story.map(([r, o]) => `${r.name} ${storyWords(g, w, r.avatar, o)}`).join('; ')}.` : '';
-    return [told, codeLine(g, w, new Set(story.map(([r]) => r.avatar)))].filter(Boolean).join(' ');
+    for (const [r] of story) skip.add(r.avatar);
+    return [manual.length ? 'Currently wearing: ' + manual.join('; ') + '.' : '', told, codeLine(g, w, skip)].filter(Boolean).join(' ');
 }
 // an outfit the story put on, in words: naked, or what the world says it looks like
 function storyWords(g: Save, w: WorldDef, avatar: string, o: string): string {
@@ -290,6 +311,7 @@ function codeLine(g: Save, w: WorldDef, skip: Set<string>): string {
     if (!systemOn(w, 'dress')) return '';
     const worn = dressed(g), byKind = new Map<string, string[]>();
     for (const r of sceneHere(g, w)) {
+        if (skip.has(r.avatar)) continue;
         const o = worn[r.avatar], need = o ? needFor(g, w, r.avatar) : null;
         if (!o || !need?.kind) continue;
         const d = exOf(g, w, r.avatar)?.wear?.[o];

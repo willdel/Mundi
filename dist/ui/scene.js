@@ -4,7 +4,8 @@
 import { isRpg } from '../sim/rpg.js';
 import { setHtml } from '../core/safe.js';
 import { lex } from '../core/lexicon.js';
-import { setPrompt } from '../st/bridge.js';
+import { manualOutfit } from '../sim/dress.js';
+import { setPrompt, spriteFolder } from '../st/bridge.js';
 import { socialCheck } from '../sim/judge.js';
 import { pictureAt } from '../sim/daynight.js';
 import { NEAR } from '../sim/photo.js'; // (the nearest expression a set has: shared with the photos)
@@ -97,11 +98,31 @@ export function formatText(t) {
         .replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>');
 }
 /* ---------- sprites ---------- */
-function spriteFor(avatar, label) {
+// An async response from a previous selection must never replace the current sprite.
+const spriteRequests = new Map();
+export function spriteFor(avatar, label) {
+    const g = game(), w = g && getWorld(g.world);
+    const outfit = g && w ? manualOutfit(g, w, avatar) : undefined;
+    const folder = outfit === undefined ? 'auto:' + spriteFolder(avatar) : 'manual:' + outfit;
+    if (spriteRequests.get(avatar)?.folder !== folder)
+        delete state.sprites[avatar];
     const list = state.sprites[avatar];
     if (list === undefined) {
         state.sprites[avatar] = null;
-        fetchSprites(avatar).then(l => { state.sprites[avatar] = l; notify(); });
+        const request = { folder };
+        spriteRequests.set(avatar, request);
+        fetchSprites(avatar, outfit).then(async (l) => {
+            if (spriteRequests.get(avatar) !== request)
+                return;
+            if (!l.length && outfit) {
+                toast('Outfit unavailable. Showing usual clothes.', 'warn');
+                l = await fetchSprites(avatar, '');
+            }
+            if (spriteRequests.get(avatar) !== request)
+                return;
+            state.sprites[avatar] = l;
+            notify();
+        });
         return '';
     }
     if (!list?.length)
@@ -397,7 +418,16 @@ export function patchLastLine() {
         log.scrollTop = log.scrollHeight; // you scrolled up to read: the reply streams in without pulling you down
 }
 // After drawing: the replies' emotions and what the messages changed are brought up to date (sim/msglog.ts).
-export function afterScene(_main) {
+export function afterScene(main) {
+    // In a crowd the leftmost character can be right against the viewport edge.
+    const panel = RAD.who && main.querySelector('.mu-wardrobe');
+    if (panel) {
+        panel.style.translate = '';
+        const rect = panel.getBoundingClientRect();
+        const scale = rect.width / panel.offsetWidth || 1;
+        if (rect.left < 6)
+            panel.style.translate = ((6 - rect.left) / scale) + 'px';
+    }
     if (!state.generating)
         reconcileSoon();
 }
