@@ -1,3 +1,4 @@
+import { clearSpriteEvents } from './spriteevents.js';
 import { drawThumbs } from './thumbs.js';
 import { htmlText } from '../core/safe.js';
 import { deliverAsk } from '../sim/happenings.js';
@@ -163,6 +164,7 @@ export function render() {
     drawThumbs(main);
     if (state.view === 'map') applyMapView();
     if (state.view === 'scene' || state.view === 'chat') afterScene(main);
+    else clearSpriteEvents();
 }
 
 // The clock and HUD text, every game minute, without redrawing the screen.
@@ -199,6 +201,7 @@ export function openApp() {
 }
 
 export function closeApp() {
+    clearSpriteEvents();
     const r = root();
     state.open = false;
     rainAmbience(false);

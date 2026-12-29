@@ -44,6 +44,7 @@ export interface UiPrefs {
 export interface LastPlayed { kind: 'world' | 'chat'; group?: string; avatar?: string; chatId?: string }
 export interface GameEntry { groupId: string; world: string; title: string; persona: string; created: number; last: number }
 export interface Settings {
+    spriteInteractions?: string; spriteSide?: 'left' | 'right';
     lang: string; openOnStart: boolean; ui: UiPrefs; games: GameEntry[]; lastGame: string | null;
     last: LastPlayed | null;   // what "Continue" opens: the last world save or scenario chat played in Mundi
     uiLoc?: Record<string, Record<string, string>>;

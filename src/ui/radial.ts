@@ -1,3 +1,4 @@
+import { spriteOptions, inSubmenu, resetMenu } from './spriteevents.js';
 import { canWear, manualOutfit, wearOf } from '../sim/dress.js';
 import { ensureOutfit } from '../sim/game.js';
 import { outfitsOf, outfitLabel } from './outfits.js';
@@ -35,7 +36,7 @@ function actions(g: Save, w: WorldDef, r: Resident): string[] {
 }
 // Keep the wardrobe scrollable even for cards with many expression folders.
 function wardrobe(g: Save, w: WorldDef, avatar: string): string {
-    if (SAVE.readOnly) return '';
+
     const selected = manualOutfit(g, w, avatar);
     const names = new Map<string, string>();
     const local = outfitsOf(avatar);
@@ -49,10 +50,10 @@ function wardrobe(g: Save, w: WorldDef, avatar: string): string {
             + ' aria-pressed="' + active + '" class="' + (active ? 'is-on' : '') + '"><span>'
             + esc(label) + '</span>' + (active ? ' ✓' : '') + '</button>';
     };
-    return '<div class="mu-rad-side mu-wardrobe" role="group" aria-label="Outfit"><strong>Outfit</strong>'
+    return '<strong>Outfit</strong>'
         + choice('Automatic') + choice('Usual clothes', '')
         + [...names.values()].map(o => choice(outfitLabel(o), o)).join('')
-        + (local === null ? '<small>Looking for outfits…</small>' : '') + '</div>';
+        + (local === null ? '<small>Looking for outfits…</small>' : '');
 }
 
 const selections = new Map<string, symbol>();
@@ -88,10 +89,11 @@ const arc = (items: string[]) => {
 // The menu for one sprite (empty when closed). `r` is null for someone who is not one of the world's people (a scenario's card).
 export function radialHtml(avatar: string, r: Resident | null): string {
     if (RAD.who !== avatar) return '';
-    const g = game(); const w = g && getWorld(g.world); if (!g || !w) return '';
-    const right = r ? actions(g, w, r) : [];
-    const left = wardrobe(g, w, avatar);
-    if (!right.length && !left) return '';
+    const g = game(); const w = g && getWorld(g.world); if ((!g || !w) && state.view !== 'chat') return '';
+    const right = r && g && w ? actions(g, w, r) : [];
+    const sub = inSubmenu(avatar);
+    const left = '<div class="mu-rad-side mu-wardrobe" data-who="' + esc(avatar) + '" data-keep="sprite-' + (sub ? 'actions' : 'main') + '">'
+        + spriteOptions(avatar) + (sub || !g || !w || SAVE.readOnly ? '' : wardrobe(g, w, avatar)) + '</div>';
     return `<div class="mu-radial" role="menu" aria-label="${esc(r?.name ?? String(charOf(avatar)?.name ?? ''))}">
         ${left}<div class="mu-rad-side is-right">${arc(right)}</div></div>`;
 }
@@ -109,6 +111,7 @@ Object.assign(ACT, {
     'spr-menu': (el, e) => {
         if ((e?.target as HTMLElement)?.closest?.('.mu-radial')) return;
         const who = el.dataset.who ?? '';
+        resetMenu();
         RAD.who = RAD.who === who ? '' : who; notify();
     },
     'spr-close': () => { if (RAD.who) { RAD.who = ''; notify(); } },

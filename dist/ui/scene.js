@@ -1,3 +1,4 @@
+import { spritePicture } from './spriteevents.js';
 // The scene: the place, the people in it (Expressions sprites), the conversation and the composer.
 // The conversation IS the group chat: generation, streaming, swipes, regenerate, continue, impersonate,
 // editing and deleting all use SillyTavern's own functions.
@@ -196,7 +197,7 @@ function usualBackground(g, w) {
 import { fullPicOf as fullPic, lineFile } from './chatlook.js';
 import { lineColor } from '../sim/talkcolors.js';
 // SillyTavern's own formatting (Markdown, code blocks, regex scripts of your presets), with Mundi's as a fallback.
-const lineText = (m, i) => stFormat(cleanText(shownText(m)), m, i, (t) => `<p>${formatText(t)}</p>`);
+const lineText = (m, i) => stFormat(cleanText(shownText(m)).replace(/<vn-event\b[^>]*>/gi, ''), m, i, (t) => `<p>${formatText(t)}</p>`);
 function lineHtml(m, i, last, lastChar) {
     const narr = !!m.extra?.mundi_narrator;
     // a picture SillyTavern made (Image Generation posts it as a system line) is shown; other system lines are not
@@ -271,7 +272,7 @@ export function sceneHtml() {
     const sprites = here.map((r, k) => {
         const src = spriteFor(r.avatar, ex[r.avatar] ?? null);
         const style = `--i:${k};${sv.get(r.avatar)}`;
-        const pic = src ? `<img src="${esc(src)}" alt="">` : `<span class="is-avatar mu-zoomable"><img src="${esc(avatarUrl(r.avatar))}" alt="" draggable="false"></span>`;
+        const pic = src ? spritePicture(src) : `<span class="is-avatar mu-zoomable"><img src="${esc(avatarUrl(r.avatar))}" alt="" draggable="false"></span>`;
         if (RAD.who === r.avatar)
             menu = radialLayer(r.avatar, r, style, pic);
         return `<figure class="mu-sprite ${isWith(g, r.avatar) ? 'is-with' : ''} ${RAD.who === r.avatar ? 'is-menu' : ''}" style="${style}" title="${esc(r.met ? r.name : 'Someone')}" data-act="spr-menu" data-who="${esc(r.avatar)}">${pic}<figcaption>${esc(r.met ? r.name : 'Someone')}</figcaption></figure>`;
@@ -355,7 +356,7 @@ export function chatHtml() {
     const sprites = cast.map((a, k) => {
         const src = spriteFor(a, ex[a] ?? null);
         const style = `--i:${k};${sv.get(a)}`;
-        const pic = src ? `<img src="${esc(src)}" alt="">` : `<span class="is-avatar mu-zoomable" data-act="portrait" data-src="${esc(avatarUrl(a))}" data-name="${esc(charOf(a)?.name ?? '')}"><img src="${esc(avatarUrl(a))}" alt="" draggable="false"></span>`;
+        const pic = src ? spritePicture(src) : `<span class="is-avatar mu-zoomable" data-act="portrait" data-src="${esc(avatarUrl(a))}" data-name="${esc(charOf(a)?.name ?? '')}"><img src="${esc(avatarUrl(a))}" alt="" draggable="false"></span>`;
         if (RAD.who === a)
             menu = radialLayer(a, null, style, pic);
         return `<figure class="mu-sprite ${RAD.who === a ? 'is-menu' : ''}" style="${style}" ${src ? `data-act="spr-menu" data-who="${esc(a)}"` : ''}>${pic}</figure>`;

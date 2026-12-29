@@ -1,0 +1,20 @@
+/* Keep the standalone launcher in ordinary SillyTavern chats only. */
+#mundi-root #vn-event-launcher { display: none !important; }
+#mundi-root .mu-wardrobe { grid-template-columns: minmax(0,1fr); overflow-wrap: anywhere; }
+#mundi-root .mu-wardrobe strong { font-size: 13px; padding: 4px 0; }
+#mundi-root .mu-sprite-sides { display: flex; gap: 3px; }
+#mundi-root .mu-sprite-sides button, #mundi-root .mu-sprite-confirm button {
+    flex: 1; font-size: 12px; padding: 7px 3px; border-radius: 8px; background: #ffffff18; color: white; }
+#mundi-root .mu-sprite-sides .is-on, #mundi-root .mu-sprite-confirm button { background: var(--accent,#3b82f6); }
+#mundi-root .mu-sprite-confirm { display: grid; gap: 6px; position: sticky; bottom: 0; background: #121826; padding: 5px; border-radius: 8px; }
+#mundi-root .mu-sprite-defs { width: 100%; min-height: 8em; resize: vertical; }
+#mundi-root .mu-event-popup { position: absolute; top: 12%; z-index: 500; width: min(42%, 650px);
+    display: grid; overflow: hidden; pointer-events: auto; border-radius: 14px; box-shadow: 0 10px 40px #0006; background: #101726c9; }
+#mundi-root #mu-event-left { left: 2%; }
+#mundi-root #mu-event-right { right: 2%; }
+#mundi-root .mu-event-popup header { display: flex; align-items: center; justify-content: space-between; padding: 5px 12px;
+    color: white; background: #121826; cursor: move; touch-action: none; user-select: none; overflow-wrap: anywhere; }
+#mundi-root .mu-event-popup header button { color: white; font-size: 22px; padding: 3px 9px; }
+#mundi-root .mu-event-popup :is(img,video) { display: block; width: 100%; max-height: 68vh; object-fit: contain; }
+#mundi-root .mu-sprite > .mu-sprite-video { width: 100%; height: 100%; object-fit: contain; object-position: bottom center;
+    transform: scaleX(var(--mu-sprite-w,1)); transform-origin: bottom center; pointer-events: auto; cursor: pointer; }

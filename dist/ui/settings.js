@@ -1,3 +1,4 @@
+import { spriteSettings } from './spriteevents.js';
 // Settings, the same screen from the menu and from the game: interface, sound and (in game) the clock.
 import { UI_LANGS } from '../core/i18n.js';
 import { setLang } from '../core/tr.js';
@@ -92,7 +93,7 @@ export function settingsHtml() {
     if (!TABS.some(t => t[0] === tab) && !ST_TABS.includes(tab))
         state.settingsTab = 'game';
     const native = ST_TABS.includes(state.settingsTab);
-    const body = native ? nativeHost(state.settingsTab) : state.settingsTab === 'sound' ? tabSound() : state.settingsTab === 'game' ? tutorialSettingsHtml() + tabGame() : state.settingsTab === 'addons' ? addonsTab() : tabInterface();
+    const body = native ? nativeHost(state.settingsTab) : state.settingsTab === 'sound' ? tabSound() : state.settingsTab === 'game' ? tutorialSettingsHtml() + tabGame() + spriteSettings() : state.settingsTab === 'addons' ? addonsTab() : tabInterface();
     return `<div class="mu-settings">
         <div class="mu-subhead"><button data-act="settings-back" data-sfx="back">← Back</button><h2>Settings</h2></div>
         ${warningsBanner()}

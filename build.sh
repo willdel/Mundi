@@ -59,4 +59,5 @@ echo "sounds: $(tail -1 /tmp/mundi-sounds-test.log)"
 node tests/version.test.mjs > /tmp/mundi-version-test.log 2>&1 || { cat /tmp/mundi-version-test.log; echo "VERSION TESTS FAILED"; exit 1; }
 echo "version: $(tail -1 /tmp/mundi-version-test.log)"
 node tests/manualoutfit.test.mjs
+node tests/spriteevents.test.mjs
 echo "build ok"
