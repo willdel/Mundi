@@ -2,7 +2,7 @@
 // Mundi looks for the usual names by itself and remembers the ones you add (Library › Expressions).
 import { settings, saveSettings, notify } from '../core/store.js';
 import { fetchSprites, outfitOf } from '../st/bridge.js';
-const COMMON = ['pajamas', 'pyjamas', 'pijama', 'sleepwear', 'casual', 'formal', 'dress', 'swimsuit', 'bikini', 'biquini', 'uniform', 'school', 'work', 'gym', 'sport', 'winter', 'summer', 'party', 'date', 'home', 'outdoor', 'armor', 'costume'];
+const COMMON = ['pajamas', 'pyjamas', 'pijama', 'sleepwear', 'casual', 'formal', 'dress', 'swimsuit', 'swimwear', 'towel', 'nude', 'bikini', 'biquini', 'uniform', 'school', 'work', 'gym', 'sport', 'sportswear', 'winter', 'summer', 'party', 'date', 'home', 'outdoor', 'armor', 'costume'];
 const found = new Map(); // null: still looking
 const store = () => (settings().outfits ??= {});
 export const savedOutfits = (avatar) => store()[avatar] ?? [];

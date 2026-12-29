@@ -3,7 +3,7 @@
 import { settings, saveSettings, notify } from '../core/store.js';
 import { fetchSprites, outfitOf } from '../st/bridge.js';
 
-const COMMON = ['pajamas', 'pyjamas', 'pijama', 'sleepwear', 'casual', 'formal', 'dress', 'swimsuit', 'bikini', 'biquini', 'uniform', 'school', 'work', 'gym', 'sport', 'winter', 'summer', 'party', 'date', 'home', 'outdoor', 'armor', 'costume'];
+const COMMON = ['pajamas', 'pyjamas', 'pijama', 'sleepwear', 'casual', 'formal', 'dress', 'swimsuit', 'swimwear', 'towel', 'nude', 'bikini', 'biquini', 'uniform', 'school', 'work', 'gym', 'sport', 'sportswear', 'winter', 'summer', 'party', 'date', 'home', 'outdoor', 'armor', 'costume'];
 const found = new Map<string, string[] | null>();   // null: still looking
 
 const store = (): Record<string, string[]> => ((settings() as any).outfits ??= {});

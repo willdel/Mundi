@@ -49,7 +49,7 @@ export const comfortFor = (g: Save, w: WorldDef, avatar: string) => { const ex =
 /** How bold one of their outfits is (1–4): what the world says, else their card; "naked" is explicit; unset: 1. */
 export function outfitLevel(g: Save, w: WorldDef, avatar: string, outfit: string): number {
     const o = outfit.trim().toLowerCase();
-    if (o === UNDRESSED) return 4;
+    if (o === UNDRESSED || o === 'nude') return 4;
     const d = exOf(g, w, avatar)?.wear?.[outfit];
     if (d) return levelOf(d);
     const c = Object.entries(cardDress(avatar).wear).find(([k]) => k.toLowerCase() === o)?.[1];

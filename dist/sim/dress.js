@@ -46,7 +46,7 @@ export const comfortFor = (g, w, avatar) => { const ex = exOf(g, w, avatar); ret
 /** How bold one of their outfits is (1–4): what the world says, else their card; "naked" is explicit; unset: 1. */
 export function outfitLevel(g, w, avatar, outfit) {
     const o = outfit.trim().toLowerCase();
-    if (o === UNDRESSED)
+    if (o === UNDRESSED || o === 'nude')
         return 4;
     const d = exOf(g, w, avatar)?.wear?.[outfit];
     if (d)
