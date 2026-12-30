@@ -1,9 +1,10 @@
+import { available, interactions } from './interactionlib.js';
+export { interactions };
 import { settings, saveSettings, esc, notify, ROOT_ID, state, toast } from '../core/store.js';
 import { safeUrl, scriptText } from '../core/safe.js';
 import { baseSpriteFolder, characters, ctx, currentChatId, fetchSprites, uploadSprite } from '../st/bridge.js';
 import { ACT, INPUT } from './reg.js';
 
-const defaults = 'Hug | hug | I hug {character}.\nKiss | kiss | I kiss {character}.\nDance | dance | I invite {character} to dance with me.';
 type Side = 'left' | 'right';
 type Page = 'events' | 'interactions';
 interface Media { caption?: string; label: string; path: string }
@@ -142,33 +143,18 @@ export function registerEventCommand() {
     }));
 }
 
-function definitions(): string {
-    const prefs = settings();
-    if (prefs.spriteInteractions === undefined && typeof legacy()?.interactionDefinitions === 'string') {
-        prefs.spriteInteractions = legacy().interactionDefinitions;
-        saveSettings();
-    }
-    return prefs.spriteInteractions ?? defaults;
-}
 const side = (): Side => (settings().spriteSide ?? legacy()?.interactionSlot) === 'left' ? 'left' : 'right';
 
-export function interactions(text: string) {
-    return text.split(/\r?\n/).flatMap(line => {
-        const [label, image, ...rest] = line.split('|').map(s => s.trim());
-        const template = rest.join(' | ');
-        return label && !label.startsWith('#') && image && template.includes('{character}') ? [{ label, image, template }] : [];
-    });
-}
 export function spriteSettings() {
-    return '<section><h3>Sprite interactions</h3><p>One per line: name | event | message. Include {character} in each message.</p>'
-        + '<textarea class="mu-sprite-defs" rows="6" data-input="spr-defs" data-focus="spr-defs" aria-label="Sprite interactions">' + esc(definitions()) + '</textarea>'
-        + '<small>Use hug for event_hug.webp, or hug.webm for a video. Click a sprite to choose the popup side.</small>'
+    return '<section><h3>Sprite interactions</h3><p>Manage interactions in World → Interactions.</p>'
+        + '<label class="mu-check"><input type="checkbox" data-input="spr-manual" ' + (settings().manualEvents ? 'checked' : '') + '> Show manual Events menu on characters</label>'
+        + '<small>Includes adding and editing event media. Interaction popups and /vn-event work either way.</small>'
         + '<h3>Character aliases</h3><p>One alias per line, for example Liz = Elizabeth Bennet. Card names take priority.</p>'
         + '<textarea class="mu-sprite-defs" rows="4" data-input="spr-aliases" data-focus="spr-aliases" aria-label="Character aliases">' + esc(settings().spriteAliases ?? '') + '</textarea>'
         + '<small>/vn-event character="Liz" image="hug" slot="left"</small>'
         + '<p>Drag a popup by its title to remember its position.</p><button data-act="spr-reset-positions">Reset popup positions</button></section>';
 }
-INPUT['spr-defs'] = el => { settings().spriteInteractions = el.value; saveSettings(); };
+INPUT['spr-manual'] = el => { settings().manualEvents = el.checked; resetMenu(); saveSettings(); notify(); };
 
 export function eventList(list: Media[]) {
     return list.filter(s => /^event_.+/i.test(s.label) && s.path)
@@ -229,30 +215,29 @@ let editor: HTMLDialogElement | undefined;
 ACT['spr-editor'] = el => {
     const m = menu, root = document.getElementById(ROOT_ID);
     if (!m || !root || editor || m.chat !== currentChatId()) return;
-    const events = m.page === 'events', index = el.dataset.v === 'edit' ? m.selected : -1;
-    const item = m.events?.[index], original = definitions(), action = interactions(original)[index];
+    if (m.page !== 'events' || !settings().manualEvents) return;
+    const index = el.dataset.v === 'edit' ? m.selected : -1;
+    const item = m.events?.[index];
     const saved = item && savedEvents(m.who).find(e => e.id === labelOf(item.label));
-    const name = events ? item?.caption ?? (item ? title(item.label) : '') : action?.label ?? '';
-    const image = events ? saved?.image ?? item?.label ?? '' : action?.image ?? '';
+    const name = item?.caption ?? (item ? title(item.label) : '');
+    const image = saved?.image ?? item?.label ?? '';
     const dialog = document.createElement('dialog');
     editor = dialog;
     dialog.className = 'mu-event-editor';
     dialog.setAttribute('aria-labelledby', 'mu-editor-title');
     const form = document.createElement('form');
-    form.innerHTML = '<h3 id="mu-editor-title">' + (index < 0 ? 'Add ' : 'Edit ') + (events ? 'event' : 'interaction') + '</h3>'
-        + '<small>' + (events ? 'For ' + esc(baseSpriteFolder(m.who)) : 'Available for all characters') + '</small>'
+    form.innerHTML = '<h3 id="mu-editor-title">' + (index < 0 ? 'Add ' : 'Edit ') + 'event</h3>'
+        + '<small>' + ('For ' + esc(baseSpriteFolder(m.who))) + '</small>'
         + '<label>Display name<input required name="caption" maxlength="80" placeholder="Wave goodbye"></label>'
         + '<label>Event media<input required name="media" placeholder="wave or wave.webm"></label>'
         + '<small>Use wave for event_wave.webp or wave.webm for an existing event_wave.webm.</small>'
-        + (events ? '<label>Upload an image (optional)<input name="picture" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label>'
+        + '<label>Upload an image (optional)<input name="picture" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label>'
             + (item ? '<label><input type="checkbox" name="overwrite"> Replace existing image</label>' : '')
             + (item ? '<small>Command label stays ' + esc(item.label) + '.</small>' : '')
-            : '<label>Message<textarea name="message" rows="3" required placeholder="I wave to {character}."></textarea></label><small>Include {character}. Saving does not send a message.</small>')
         + '<div role="alert"></div><footer><button type="button">Cancel</button><button class="mu-primary" type="submit">Save</button></footer>';
     const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
     field('caption').value = name;
     field('media').value = image.replace(/^event_/i, '');
-    if (!events) field('message').value = action?.template ?? '';
     dialog.append(form);
     const cancel = form.querySelector<HTMLButtonElement>('button[type=button]')!;
     const submit = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
@@ -270,17 +255,9 @@ ACT['spr-editor'] = el => {
         try {
             if (!caption || !/^[\p{L}\p{N}_ .-]+$/u.test(media) || !media.replace(/^event_/i, '').trim())
                 throw Error('Enter a display name and a media label without a folder path.');
-            if (events) {
-                const id = await saveEvent(m.who, item?.label, caption, media, field('picture').files?.[0], field('overwrite')?.checked);
-                m.events = eventChoices(m.who, await fetchSprites(m.who, ''));
-                m.selected = m.events.findIndex(entry => labelOf(entry.label) === id);
-            } else {
-                if (definitions() !== original) throw Error('Interactions changed. Reopen the editor.');
-                const text = updateInteraction(original, index, caption, media, field('message').value.trim());
-                settings().spriteInteractions = text;
-                saveSettings();
-                m.selected = index < 0 ? interactions(text).length - 1 : index;
-            }
+            const id = await saveEvent(m.who, item?.label, caption, media, field('picture').files?.[0], field('overwrite')?.checked);
+            m.events = eventChoices(m.who, await fetchSprites(m.who, ''));
+            m.selected = m.events.findIndex(entry => labelOf(entry.label) === id);
             dialog.close();
             notify();
         } catch (err) { error.textContent = err instanceof Error ? err.message : String(err); }
@@ -290,31 +267,47 @@ ACT['spr-editor'] = el => {
     dialog.showModal();
 };
 
-interface Menu { who: string; page: Page; selected: number; events?: Media[]; chat: string }
+interface Menu { category?: string; choice?: import('../core/store.js').Interaction; who: string; page: Page; selected: number; events?: Media[]; chat: string }
 let menu: Menu | undefined;
 let sending = false;
 export function resetMenu() { menu = undefined; }
 export function spriteOptions(who: string) {
-    const m = menu;
-    if (!m || m.who !== who) return '<strong>Sprite</strong>' + button('page', 'Events ›', 'events') + button('page', 'Interactions ›', 'interactions');
-    const actions = interactions(definitions());
-    const events = m.page === 'events';
-    const names = events ? m.events?.map(e => e.caption ?? title(e.label)) : actions.map(a => a.label);
-    const selected = names?.[m.selected];
-    return button('back', '‹ Back') + '<strong>' + (events ? 'Events' : 'Interactions') + '</strong>'
-        + '<div class="mu-sprite-sides" role="group" aria-label="Popup side">' + button('side', 'Left', 'left', side() === 'left') + button('side', 'Right', 'right', side() === 'right') + '</div>'
-        + button('editor', events ? '+ Add event' : '+ Add interaction', 'add')
-        + (selected ? button('editor', events ? 'Edit event' : 'Edit interaction', 'edit') : '')
-        + (!names ? '<small>Loading…</small>' : !names.length ? (events ? '<small>No event_ images in this character’s main folder.</small>' : '<small>Add interactions in Settings › Game.</small>')
-            : names.map((n, i) => button('pick', n, String(i), i === m.selected)).join(''))
-        + (selected ? '<div class="mu-sprite-confirm">' + (!events ? '<small>' + esc(message(actions[m.selected].template, who)) + '</small>' : '')
-            + button('perform', events ? 'Show' : sending ? 'Sending…' : 'Send + Show') + '</div>' : '');
+    const m = menu, actions = available(), manual = settings().manualEvents;
+    if (!m || m.who !== who || (m.page === 'events' && !manual)) {
+        return (manual || actions.length ? '<strong>Sprite</strong>' : '') +
+            (manual ? button('page', 'Events ›', 'events') : '') +
+            (actions.length ? button('page', 'Interactions ›', 'interactions') : '');
+    }
+    const sides = '<div class="mu-sprite-sides" role="group" aria-label="Popup side">' + button('side', 'Left', 'left', side() === 'left') + button('side', 'Right', 'right', side() === 'right') + '</div>';
+    const back = button('back', '‹ Back');
+    if (m.page === 'events') {
+        const names = m.events?.map(e => e.caption ?? title(e.label));
+        return back + '<strong>Events</strong>' + sides + button('editor','+ Add event','add')
+            + (names?.[m.selected] ? button('editor','Edit event','edit') : '')
+            + (!names ? '<small>Loading…</small>' : names.length ? names.map((n,i)=>button('pick',n,String(i),i===m.selected)).join('') : '<small>No event_ images in this character’s main folder.</small>')
+            + (names?.[m.selected] ? button('perform','Show') : '');
+    }
+    const groups = [...new Set(actions.map(a=>a.category))];
+    const open = m.category ?? (groups.length===1 ? groups[0] : '');
+    return back + '<strong>Interactions</strong>' + groups.map(c=>{
+        const expanded = open===c;
+        const entries = actions.map((a,i)=>({a,i})).filter(x=>x.a.category===c);
+        return button('group',c + (expanded?' ‹':' ›'),c,expanded) + (!expanded ? '' : '<div class="mu-ix-fan">' + entries.map(({a,i},k)=>{
+            const selected = a===m.choice;
+            const offset = Math.round(14*Math.sin(Math.PI*(k+1)/(entries.length+1)));
+            return '<div style="--fan:'+offset+'px;--delay:'+Math.min(k,6)*28+'ms">' +
+                button('pick',a.label,String(i),selected) +
+                (selected ? '<div class="mu-sprite-confirm"><small>'+esc(message(a.template,who))+'</small>' +
+                    (a.image ? sides : '') + button('perform',sending?'Sending…':a.image?'Send + Show':'Send')+'</div>' : '')+'</div>';
+        }).join('')+'</div>');
+    }).join('');
 }
 export function inSubmenu(who: string) { return menu?.who === who; }
 const message = (template: string, who: string) => template.replaceAll('{character}', () => baseSpriteFolder(who));
 ACT['spr-page'] = async el => {
     const who = el.closest<HTMLElement>('.mu-wardrobe')?.dataset.who;
     if (!who) return;
+    if (el.dataset.v === 'events' && !settings().manualEvents) return;
     const m: Menu = { who, page: el.dataset.v === 'events' ? 'events' : 'interactions', selected: -1, chat: currentChatId() };
     menu = m;
     notify();
@@ -324,7 +317,15 @@ ACT['spr-page'] = async el => {
     }
 };
 ACT['spr-back'] = () => { resetMenu(); notify(); };
-ACT['spr-pick'] = el => { if (menu) { menu.selected = Number(el.dataset.v); notify(); } };
+ACT['spr-group'] = el => {
+    if (!menu) return;
+    const groups = [...new Set(available().map(x => x.category))];
+    const open = menu.category ?? (groups.length === 1 ? groups[0] : '');
+    menu.category = open === el.dataset.v ? '' : el.dataset.v;
+    menu.choice = undefined;
+    notify();
+};
+ACT['spr-pick'] = el => { if (menu) { menu.selected = Number(el.dataset.v); if (menu.page === 'interactions') menu.choice=available()[menu.selected]; notify(); } };
 ACT['spr-side'] = el => { settings().spriteSide = el.dataset.v === 'left' ? 'left' : 'right'; saveSettings(); notify(); };
 
 const pending: Record<Side, number> = { left: 0, right: 0 };
@@ -416,13 +417,14 @@ ACT['spr-perform'] = async () => {
         if (item) await show(m.who, item.label, slot, m.events);
         return;
     }
-    const a = interactions(definitions())[m.selected];
-    if (!a || state.generating || !state.open || !['scene', 'chat'].includes(state.view)) return;
+    const a = m.choice;
+    if (!a || !available().includes(a)) return;
+    if (state.generating || !state.open || !['scene', 'chat'].includes(state.view)) return;
     const text = scriptText(message(a.template, m.who).replace(/\s+/g, ' ').replaceAll('|', '｜'));
     sending = true;
     notify();
     try {
-        await Promise.all([show(m.who, a.image, slot), ctx().executeSlashCommandsWithOptions('/send ' + text + ' | /trigger', { handleParserErrors: true, handleExecutionErrors: true })]);
+        await Promise.all([a.image ? show(m.who, a.image, slot) : undefined, ctx().executeSlashCommandsWithOptions('/send ' + text + ' | /trigger', { handleParserErrors: true, handleExecutionErrors: true })]);
     } catch { toast('Could not complete interaction.', 'warn'); }
     finally { sending = false; notify(); }
 };

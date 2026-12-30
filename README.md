@@ -213,7 +213,7 @@ fallback. Manual choices take priority until you select **Automatic**.
 
 ### Events and interactions
 
-Open **Events** to show media without sending a message. Open **Interactions** to preview a message
+Enable **Settings → Game → Show manual Events menu on characters** to browse and edit media. This starts off and does not affect automatic popups or commands. Open **Interactions** to preview a message
 and use **Send + Show** to send it and display the matching media. Both menus let you choose **Left**
 or **Right**. Drag a popup by its title to save its position, or double-click the title to reset that side.
 
@@ -221,9 +221,12 @@ or **Right**. Drag a popup by its title to save its position, or double-click th
   Events belong to the selected character. Upload an image or link an existing WebM or MP4.
   For example, `wave` finds `event_wave.webp` in the character’s main expression folder and
   prefers a matching video. Use `wave.webm` for a standalone `event_wave.webm`.
-- **Add or edit an interaction.** Choose **Add interaction**, or select an entry and choose
-  **Edit interaction**. Templates are shared across characters. Use `{character}` in the message,
-  for example `I wave to {character}.` Saving the template does not send it.
+- **World → Interactions** manages the **Global** and **This save** libraries. Existing sprite
+  interactions are copied once into General. The original definitions stay intact. Enter a category
+  name to create a group. Use `{character}` in a player message to insert the selected name.
+  Leave media blank for a message-only interaction. Disable an entry to hide it. A save entry with the same category and name overrides the global entry, even when disabled.
+- **Export JSON** saves the selected library without media. **Import JSON** merges into the
+  selected library, skipping matching category and name pairs. Review imported messages before use.
 - **Use aliases and commands.** Under **Settings → Game**, add an alias such as `Liz = Elizabeth Bennet`.
   Type `/vn-event character="Liz" image="wave" slot="left"` in Mundi’s message box to show the event.
   AI replies can also trigger it with `<vn-event character="Liz" image="wave" slot="left">`.
