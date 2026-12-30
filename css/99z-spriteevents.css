@@ -44,3 +44,5 @@
 }
 @keyframes mu-ix-open { from { opacity:0; transform:translateX(15px) rotate(-5deg); } }
 #mundi-root[data-mobile] .mu-ix-fan > div { margin-right:0; }
+
+#mundi-root .mu-ix-fan > div > button:disabled { opacity:.55; cursor:not-allowed; background:#ffffff12; }

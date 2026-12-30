@@ -225,6 +225,13 @@ or **Right**. Drag a popup by its title to save its position, or double-click th
   interactions are copied once into General. The original definitions stay intact. Enter a category
   name to create a group. Use `{character}` in a player message to insert the selected name.
   Leave media blank for a message-only interaction. Disable an entry to hide it. A save entry with the same category and name overrides the global entry, even when disabled.
+- **Availability** filters by NPC occupation, on-duty workplace, location, home room,
+  character, gender, outfit and adult settings. Leave a list empty for no restriction.
+  Choose any of several entries within a list. Each separate filter must match. For example,
+  select Dancer and check **Only on duty at their workplace** to hide the interaction off shift.
+  Money and energy minimums grey out the option without spending either resource.
+- **Up** and **Down** reorder entries within their category in the selected library. Clear
+  search to see these controls. Global entries appear before entries from this save.
 - **Export JSON** saves the selected library without media. **Import JSON** merges into the
   selected library, skipping matching category and name pairs. Review imported messages before use.
 - **Use aliases and commands.** Under **Settings → Game**, add an alias such as `Liz = Elizabeth Bennet`.

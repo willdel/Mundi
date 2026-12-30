@@ -1,4 +1,4 @@
-import { available, interactions } from './interactionlib.js';
+import { available, blocked, interactions } from './interactionlib.js';
 export { interactions };
 import { settings, saveSettings, esc, notify, ROOT_ID, state, toast } from '../core/store.js';
 import { safeUrl, scriptText } from '../core/safe.js';
@@ -272,7 +272,7 @@ let menu: Menu | undefined;
 let sending = false;
 export function resetMenu() { menu = undefined; }
 export function spriteOptions(who: string) {
-    const m = menu, actions = available(), manual = settings().manualEvents;
+    const m = menu, actions = available(who), manual = settings().manualEvents;
     if (!m || m.who !== who || (m.page === 'events' && !manual)) {
         return (manual || actions.length ? '<strong>Sprite</strong>' : '') +
             (manual ? button('page', 'Events ›', 'events') : '') +
@@ -293,10 +293,10 @@ export function spriteOptions(who: string) {
         const expanded = open===c;
         const entries = actions.map((a,i)=>({a,i})).filter(x=>x.a.category===c);
         return button('group',c + (expanded?' ‹':' ›'),c,expanded) + (!expanded ? '' : '<div class="mu-ix-fan">' + entries.map(({a,i},k)=>{
-            const selected = a===m.choice;
+            const reason = blocked(a), selected = !reason && a===m.choice;
             const offset = Math.round(14*Math.sin(Math.PI*(k+1)/(entries.length+1)));
             return '<div style="--fan:'+offset+'px;--delay:'+Math.min(k,6)*28+'ms">' +
-                button('pick',a.label,String(i),selected) +
+                (reason ? '<button disabled aria-disabled="true">'+esc(a.label)+'<small> · '+esc(reason)+'</small></button>' : button('pick',a.label,String(i),selected)) +
                 (selected ? '<div class="mu-sprite-confirm"><small>'+esc(message(a.template,who))+'</small>' +
                     (a.image ? sides : '') + button('perform',sending?'Sending…':a.image?'Send + Show':'Send')+'</div>' : '')+'</div>';
         }).join('')+'</div>');
@@ -319,13 +319,13 @@ ACT['spr-page'] = async el => {
 ACT['spr-back'] = () => { resetMenu(); notify(); };
 ACT['spr-group'] = el => {
     if (!menu) return;
-    const groups = [...new Set(available().map(x => x.category))];
+    const groups = [...new Set(available(menu.who).map(x => x.category))];
     const open = menu.category ?? (groups.length === 1 ? groups[0] : '');
     menu.category = open === el.dataset.v ? '' : el.dataset.v;
     menu.choice = undefined;
     notify();
 };
-ACT['spr-pick'] = el => { if (menu) { menu.selected = Number(el.dataset.v); if (menu.page === 'interactions') menu.choice=available()[menu.selected]; notify(); } };
+ACT['spr-pick'] = el => { if (menu) { menu.selected = Number(el.dataset.v); if (menu.page === 'interactions') menu.choice=available(menu.who)[menu.selected]; notify(); } };
 ACT['spr-side'] = el => { settings().spriteSide = el.dataset.v === 'left' ? 'left' : 'right'; saveSettings(); notify(); };
 
 const pending: Record<Side, number> = { left: 0, right: 0 };
@@ -418,7 +418,7 @@ ACT['spr-perform'] = async () => {
         return;
     }
     const a = m.choice;
-    if (!a || !available().includes(a)) return;
+    if (!a || !available(m.who).includes(a) || blocked(a)) return;
     if (state.generating || !state.open || !['scene', 'chat'].includes(state.view)) return;
     const text = scriptText(message(a.template, m.who).replace(/\s+/g, ' ').replaceAll('|', '｜'));
     sending = true;

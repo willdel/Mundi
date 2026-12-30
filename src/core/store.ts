@@ -153,7 +153,11 @@ export interface EncounterConfig {
     enabled: boolean; chance: number; cooldown: number; limit: number; rules: EncounterRule[];
     last?: number; count?: number;
 }
-export interface Interaction { label: string; category: string; image: string; template: string; enabled: boolean }
+export interface InteractionRules {
+    jobs?: string[]; places?: string[]; rooms?: string[]; people?: string[]; genders?: string[]; outfits?: string[];
+    duty?: boolean; homes?: boolean; adult?: boolean; money?: number; energy?: number;
+}
+export interface Interaction { rules?: InteractionRules; label: string; category: string; image: string; template: string; enabled: boolean }
 export interface WorldCfg {
     interactionLibrary?: Interaction[];
     workOutfits?: Record<string, string[]>;
