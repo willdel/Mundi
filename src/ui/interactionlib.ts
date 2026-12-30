@@ -9,6 +9,8 @@ import { clothes, currentRoom, roomOptions, roomType } from '../sim/encounters.j
 import { isHome } from '../sim/places.js';
 import { gendersOf, genderOf } from '../sim/gender.js';
 import { isMinor } from '../sim/family.js';
+import { meters } from '../sim/adultmeters.js';
+import { intimacyReady } from '../sim/intimacy.js';
 import { YOU } from '../sim/rel.js';
 
 import { SAVE, type InteractionTerms } from '../core/store.js';
@@ -92,8 +94,8 @@ const defaults = 'Hug | hug | I hug {character}.\nKiss | kiss | I kiss {characte
 const legacy = () => ctx().extensionSettings?.vn_npc_sprites;
 
 const sets = ['jobs','places','rooms','people','genders','outfits'] as const;
-const flags = ['duty','homes','adult'] as const;
-const amounts = ['money','energy'] as const;
+const flags = ['duty','homes','adult','intimate'] as const;
+const amounts = ['money','energy','lust'] as const;
 function validateRules(raw: InteractionRules): InteractionRules {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid requirements.');
     const out: InteractionRules = {};
@@ -113,6 +115,7 @@ function validateRules(raw: InteractionRules): InteractionRules {
     for (const k of amounts) {
         const n=raw[k];
         if (n===undefined) continue;
+        if (k==='lust' && n>100) throw Error('NPC Lust must be between 0 and 100.');
         if (!Number.isFinite(n)||n<0) throw Error('Invalid minimum '+k);
         if (n) out[k]=n;
     }
@@ -125,6 +128,11 @@ export function relevant(g:Save|undefined|null, who:string, r?:InteractionRules)
     if (!g || !w) return false;
     const npc=g.cast[who], loc=g.player.loc;
     if (r.adult && (!npc || !adultOn(g) || isMinor(g,YOU) || isMinor(g,who))) return false;
+    if (r.intimate || r.lust) {
+        const profile = npc && meters(g,w,who);
+        if (!profile || profile.lust < (r.lust ?? 0)) return false;
+        if (r.intimate && intimacyReady(g,who,npc.name).lean !== 'yes') return false;
+    }
     if (r.people?.length && !r.people.includes(who)) return false;
     if (r.genders?.length && !r.genders.includes(genderOf(g,who) ?? '')) return false;
     if (r.jobs?.length && !r.jobs.includes(npc?.occupation ?? '')) return false;
@@ -168,6 +176,10 @@ function requirements(g:Save,r:InteractionRules) {
     const flag=(k:typeof flags[number],title:string)=>`<label class="mu-check"><input type="checkbox" data-input="ix-rule" data-k="${k}" ${r[k]?'checked':''}>${title}</label>`;
     return `<h4>Availability</h4><small>Empty means unrestricted. Choose any match within a list. All lists must match. Global rules use this world's IDs.</small>
     ${flag('adult','Adult content only')}
+    ${flag('intimate','Intimate action')}
+    <small>Requires adult content and the character’s “Before getting intimate, they need” conditions. This only unlocks the request.</small>
+    <label>Minimum NPC Lust (optional, 0–100)<input type="number" min="0" max="100" data-input="ix-rule" data-k="lust" data-focus="ix-lust" value="${r.lust??''}"></label>
+    <small>A positive Lust minimum also requires adult content. Leave blank to use no Lust threshold.</small>
     ${choices('jobs','NPC occupation',w.occupations.map(o=>[o.id,o.name]))}
     ${flag('duty','Only on duty at their workplace')}
     ${choices('places','Locations',w.places.map(p=>[p.id,p.name]))}
@@ -177,7 +189,7 @@ function requirements(g:Save,r:InteractionRules) {
     ${choices('genders','NPC gender',gendersOf(w).map(p=>[p.id,p.name]))}
     <label>NPC outfit folders, comma-separated<input data-input="ix-rule" data-k="outfits" data-focus="ix-outfits" placeholder="Uniform, Dancer, default" value="${esc(r.outfits?.join(', ')??'')}"></label>
     <small>Minimums only check availability. No payment or energy is deducted.</small>
-    <div class="mu-row">${amounts.map(k=>`<label>Minimum ${k}<input type="number" min="0" data-input="ix-rule" data-k="${k}" data-focus="ix-${k}" value="${r[k]??''}"></label>`).join('')}</div>`;
+    <div class="mu-row">${amounts.filter(k=>k!=='lust').map(k=>`<label>Minimum ${k}<input type="number" min="0" data-input="ix-rule" data-k="${k}" data-focus="ix-${k}" value="${r[k]??''}"></label>`).join('')}</div>`;
 }
 
 INPUT['ix-rule']=el=>{

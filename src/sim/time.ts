@@ -3,7 +3,7 @@
 import type { Save } from '../core/store.js';
 import type { WorldDef } from '../core/world.js';
 import { applyTimedRules, ZERO_HOLD } from './needs.js';
-import { nowAbs } from '../core/store.js';
+import { adultOn, cfg, nowAbs } from '../core/store.js';
 import { onHour, onDay } from './hooks.js';
 
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -53,6 +53,7 @@ function passTime(g: Save, w: WorldDef, mins: number): string[] {
     while (left > 0) {
         const step = Math.min(left, 30);   // rules run at most every 30 game minutes, so long jumps stay correct
         const h0 = Math.floor(g.minutes / 60), d0 = g.day;
+        if (adultOn(g)) cfg(g).meterMinutes = (cfg(g).meterMinutes ?? 0) + step;
         g.minutes += step;
         while (g.minutes >= 1440) { g.minutes -= 1440; g.day += 1; }
         left -= step;

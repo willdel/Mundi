@@ -1,5 +1,5 @@
 import { applyTimedRules, ZERO_HOLD } from './needs.js';
-import { nowAbs } from '../core/store.js';
+import { adultOn, cfg, nowAbs } from '../core/store.js';
 import { onHour, onDay } from './hooks.js';
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const weekday = (day) => WEEKDAYS[(day - 1) % 7];
@@ -50,6 +50,8 @@ function passTime(g, w, mins) {
     while (left > 0) {
         const step = Math.min(left, 30); // rules run at most every 30 game minutes, so long jumps stay correct
         const h0 = Math.floor(g.minutes / 60), d0 = g.day;
+        if (adultOn(g))
+            cfg(g).meterMinutes = (cfg(g).meterMinutes ?? 0) + step;
         g.minutes += step;
         while (g.minutes >= 1440) {
             g.minutes -= 1440;

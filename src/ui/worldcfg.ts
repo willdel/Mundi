@@ -1,3 +1,4 @@
+import { meters, configureMeters } from '../sim/adultmeters.js';
 import { interactionTab } from './interactionlib.js';
 import { encounterEditor } from './encountereditor.js';
 import { workFolders } from '../sim/dress.js';
@@ -73,6 +74,7 @@ function personForm(g: Save, w: WorldDef): string {
         <label class="mu-check"><input type="checkbox" data-input="wc-met" ${r.met ? 'checked' : ''}><span>You know them<small>They show up by name, in People and in Messages.</small></span></label>
         ${talkFieldHtml(r.avatar)}
         ${personPanel('save', r.avatar, ['gender'])}
+        ${meterPanel(g,w,r.avatar)}
         ${tiesHtml(g, r.avatar)}
         ${pairHtml(g, w, r.avatar)}
         ${WC.adv ? `<h4 class="mu-lib-advhead">Advanced settings</h4>
@@ -92,6 +94,7 @@ function youForm(g: Save, w: WorldDef): string {
     return `<header class="mu-wc-head"><img src="${esc(personaThumb())}" alt=""><div><h3 data-notr>${esc(personaName())}</h3><small>You · ${esc(homeAddress(w, g.player.home))}</small></div></header>
         ${talkFieldHtml(playing(g) || ME)}
         ${personPanel('save', YOU, ['gender'])}
+        ${meterPanel(g,w,YOU)}
         ${WC.adv ? personPanel('save', YOU, ['attraction'], { you: true }) : '<p class="mu-muted">Turn on "Advanced" for who you are attracted to.</p>'}`;
 }
 // The People tab edits the save's own entries (the store's ids: the person you play is '__you').
@@ -357,6 +360,52 @@ export function worldCfgHtml(): string {
 }
 
 /* ---------- actions ---------- */
+
+function meterPanel(g:Save,w:WorldDef,who:string) {
+    const m=meters(g,w,who);
+    if (!m) return '';
+    const saved=cfg(g).adultMeters?.[who];
+    const number=(key:string,label:string,value:number,min=0)=>
+        `<label class="mu-field"><span>${label}</span><input type="number" min="${min}" max="100" step="any" data-input="meter-edit" data-meter="${key}" data-focus="meter-${key}" value="${Number(value.toFixed(2))}"></label>`;
+    return `<fieldset class="mu-wc-sec" data-meter-owner="${esc(who)}"><legend>Adult meters</legend>
+        <div class="mu-row">${number('lust','Lust (0–100)',m.lust)}
+        <label class="mu-field"><span>Drive for Lust</span><select data-meter="drive">
+        <option value="">Automatic (${esc(m.natural)})</option>
+        ${['low','average','high'].map(d=>`<option value="${d}" ${saved?.drive===d?'selected':''}>${d}</option>`).join('')}</select></label></div>
+        <small>Lust returns to ${m.rest}. Below that it gains ${m.gain} per game hour. Above it, it falls by 2 per hour.</small>
+        ${who===YOU?'':`<h4>Inhibition · ${m.inhibition}/100</h4><small>Higher means more reserved. Automatic baseline ${m.auto}. Temporary adjustment ${m.temporary}.</small>
+        <div class="mu-row">${number('base','Baseline',m.base)}${number('learned','Development (−100 to +100)',m.learned,-100)}</div>
+        <label class="mu-check"><input type="checkbox" data-meter="auto" ${saved?.base===undefined?'checked':''}>Use automatic baseline</label>`}
+        <div class="mu-row"><button data-act="meter-save">Save meters</button><button data-act="meter-reset">Reset meters</button></div>
+    </fieldset>`;
+}
+
+INPUT['meter-edit']=el=>{
+    if (el.dataset.meter!=='base') return;
+    const auto=el.closest('fieldset')?.querySelector<HTMLInputElement>('[data-meter="auto"]');
+    if (auto) auto.checked=false;
+};
+ACT['meter-save']=el=>{
+    const c=ctxGW(), panel=el.closest<HTMLElement>('[data-meter-owner]');
+    const who=panel?.dataset.meterOwner;
+    if (!c || !panel || !who || !meters(c.g,c.w,who)) return;
+    const read=(k:string)=>panel.querySelector<HTMLInputElement>('[data-meter="'+k+'"]');
+    const drive=read('drive')?.value;
+    const auto=read('auto')?.checked;
+    const lust=read('lust')!.valueAsNumber;
+    const base=auto?undefined:read('base')?.valueAsNumber;
+    const learned=read('learned')?.valueAsNumber??0;
+    if (![lust,base??0,learned].every(Number.isFinite) || lust<0 || lust>100 || (base??0)<0 || (base??0)>100 || Math.abs(learned)>100)
+        return toast('Enter values within the shown ranges.', 'warn');
+    configureMeters(c.g,c.w,who,lust,drive==='low'||drive==='average'||drive==='high'?drive:undefined,base,learned);
+    saveGame(); notify(); toast('Meters saved.', 'info');
+};
+ACT['meter-reset']=el=>{
+    const g=game(), who=el.closest<HTMLElement>('[data-meter-owner]')?.dataset.meterOwner;
+    if (!g || !who || !confirm('Reset these meters and any overrides for this person?')) return;
+    delete cfg(g).adultMeters?.[who];
+    saveGame(); notify();
+};
 
 function workOutfitTab(g: Save, w: WorldDef) {
     const jobs = w.occupations.filter(o => !o.adult || adultOn(g)).sort((a,b) => a.name.localeCompare(b.name));

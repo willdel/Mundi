@@ -168,7 +168,11 @@ const driveGroup = (w: WorldDef) => (w.sheet?.traits ?? []).find(isDriveGroup);
  *  place among the group's three options; no pick (or no such group) is Average. */
 export function playerDrive(g: Save, w: WorldDef | null | undefined): Drive | null {
     if (!desireOn(g, w)) return null;
-    const grp = driveGroup(w!), pick = grp ? names((g.player.traits as Record<string, unknown> | undefined)?.[grp.id])[0] : undefined;
+    return driveTrait(g,w!);
+}
+// General Lust can use the same trait in worlds without the Desire need.
+export function driveTrait(g: Save, w: WorldDef): Drive {
+    const grp = driveGroup(w), pick = grp ? names((g.player.traits as Record<string, unknown> | undefined)?.[grp.id])[0] : undefined;
     if (!grp || !pick) return 'average';
     const word = (['low', 'average', 'high'] as Drive[]).find(d => new RegExp(`\\b${d}\\b`, 'i').test(pick));
     if (word) return word;

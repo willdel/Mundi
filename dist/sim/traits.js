@@ -162,6 +162,10 @@ const driveGroup = (w) => (w.sheet?.traits ?? []).find(isDriveGroup);
 export function playerDrive(g, w) {
     if (!desireOn(g, w))
         return null;
+    return driveTrait(g, w);
+}
+// General Lust can use the same trait in worlds without the Desire need.
+export function driveTrait(g, w) {
     const grp = driveGroup(w), pick = grp ? names(g.player.traits?.[grp.id])[0] : undefined;
     if (!grp || !pick)
         return 'average';

@@ -155,11 +155,13 @@ export interface EncounterConfig {
 }
 export interface InteractionRules {
     jobs?: string[]; places?: string[]; rooms?: string[]; people?: string[]; genders?: string[]; outfits?: string[];
-    duty?: boolean; homes?: boolean; adult?: boolean; money?: number; energy?: number;
+    duty?: boolean; homes?: boolean; adult?: boolean; intimate?: boolean; lust?: number; money?: number; energy?: number;
 }
 export interface InteractionTerms { link?: string; cost?: number; minutes?: number; effects?: Record<string,number> }
 export interface Interaction { terms?: InteractionTerms; rules?: InteractionRules; label: string; category: string; image: string; template: string; enabled: boolean }
 export interface WorldCfg {
+    meterMinutes?: number;
+    adultMeters?: Record<string, import('../sim/adultmeters.js').MeterAnchor>;
     interactionLibrary?: Interaction[];
     workOutfits?: Record<string, string[]>;
     encounters?: EncounterConfig;

@@ -190,6 +190,18 @@ choose an outfit, show an event or start an interaction. These controls work in 
 [VN NPC Sprites](https://github.com/willdel/sillytavern-vn-npc-sprites). If you keep that extension
 enabled, its **Scene** menu remains available in regular SillyTavern chats and stays hidden inside Mundi.
 
+### Lust and Inhibition
+
+With adult content enabled, **World → People** lets you edit or reset a person's meters in this save.
+The player also has a Lust bar on the HUD. Lust is general to each person, independent of Romance
+and the existing Desire need. Low, Average and High Drive start at 20, 35 and 50 respectively.
+Below that level Lust rises by 1, 2 or 3 points per game hour. Above it Lust falls by 2 per hour.
+Drive overrides here only affect Lust. Turning adult content off hides the meters and pauses their clock.
+
+Eligible NPCs also have Inhibition (higher means more reserved). Clothing comfort and personality
+keywords suggest a baseline. Edit it directly or use the automatic value. Development is a persistent
+adjustment to that baseline. Meters do not grant consent or determine interaction outcomes.
+
 ### Employee work outfits
 
 Open **World → Work outfits** and save a comma-separated list for each job, such as
@@ -230,6 +242,11 @@ or **Right**. Drag a popup by its title to save its position, or double-click th
   Choose any of several entries within a list. Each separate filter must match. For example,
   select Dancer and check **Only on duty at their workplace** to hide the interaction off shift.
   Money and energy minimums grey out the option without spending either resource.
+- **Intimate action** requires adult content and the selected NPC’s existing intimacy preferences,
+  including attraction, Romance, Friendship and any partner-only setting. Passionate requires
+  a crush (40 Romance) and no positive Friendship minimum. Negative Friendship can still block it.
+  Set **Minimum NPC Lust** separately to require both checks. A blank minimum adds no Lust check.
+  These settings control menu availability, not consent or AI acceptance.
 - **Cost, time and player stats** lets you enter a price, game minutes and signed stat changes,
   or link a Thing to Do instead. Linked interactions require the action to be available here
   and use its current price, time and base stat effects. They skip rolls, separate scenes,
