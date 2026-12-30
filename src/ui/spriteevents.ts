@@ -344,8 +344,7 @@ async function videoExists(path: string) {
         return r.ok && !!r.headers.get('content-type')?.startsWith('video/');
     } catch { return false; }
 }
-async function show(who: string, image: string, slot: Side, list?: Media[]) {
-    const ticket = ++pending[slot], chat = currentChatId();
+export async function resolveMedia(who: string, image: string, list?: Media[]) {
     const custom = savedEvents(who).find(e => e.id === labelOf(image));
     const label = custom?.image ?? labelOf(image);
     if (custom) list = undefined;
@@ -360,6 +359,22 @@ async function show(who: string, image: string, slot: Side, list?: Media[]) {
             if (await videoExists(path)) { video = path; break; }
         }
     }
+    return { poster, video, custom, label };
+}
+export async function encounterMedia(who: string, image: string) {
+    const media = await resolveMedia(who, image);
+    if (media.video) return media;
+    if (!media.poster) return;
+    const img = new Image();
+    img.src = media.poster;
+    try { await img.decode(); return media; } catch { return; }
+}
+export function dismissEncounter(slot: Side) {
+    if (document.getElementById('mu-event-' + slot)?.hasAttribute('data-encounter')) close(slot);
+}
+export async function show(who: string, image: string, slot: Side, list?: Media[], prepared?: Awaited<ReturnType<typeof resolveMedia>>) {
+    const ticket = ++pending[slot], chat = currentChatId();
+    const { poster, video, custom, label } = prepared ?? await resolveMedia(who, image, list);
     const root = document.getElementById(ROOT_ID);
     if (pending[slot] !== ticket || !root || !state.open || chat !== currentChatId()) return;
     if (!poster && !video) { toast('No matching media for ' + label, 'warn'); return; }
@@ -367,6 +382,7 @@ async function show(who: string, image: string, slot: Side, list?: Media[]) {
     const box = document.createElement('aside');
     box.className = 'mu-event-popup';
     box.id = 'mu-event-' + slot;
+    if (prepared) box.setAttribute('data-encounter', '');
     const bar = document.createElement('header');
     bar.textContent = baseSpriteFolder(who) + ' · ' + (custom?.name ?? title(image));
     const dismiss = document.createElement('button');

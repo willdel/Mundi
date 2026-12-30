@@ -5069,6 +5069,16 @@ body.mundi-open #completion_prompt_manager_popup {
     #mundi-root[data-layout="vn"][data-dialogpos="left"]:not([data-mobile]):has(.mu-phone.is-closing) .mu-dialog { --dlg-cw: min(calc(980px * var(--mu-dlg-w, 1)), calc(100% - 28px)); left: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { #mundi-root .mu-dialog { transition: none !important; } }
+#mundi-root .mu-ec { display: grid; gap: 14px; max-width: 760px; }
+#mundi-root .mu-ec label:not(.mu-check) { display: grid; gap: 5px; flex: 1 1 160px; }
+#mundi-root .mu-ec :is(input:not([type=checkbox]),textarea,select) { width: 100%; min-width: 0; box-sizing: border-box; padding: 9px; border-radius: 8px; }
+#mundi-root .mu-ec small { opacity: .8; line-height: 1.5; }
+#mundi-root .mu-ec-places { max-height: 25vh; overflow: auto; padding: 10px; background: #0002; border-radius: 8px; }
+#mundi-root .mu-ec .mu-ec-places label { display: flex; align-items: center; padding: 6px; cursor: pointer; }
+#mundi-root .mu-ec-choice { position: absolute; z-index: 510; bottom: 4%; left: 50%; transform: translateX(-50%); width: min(460px,90%); max-height: 44vh; overflow: auto; display: grid; gap: 7px; background: #111b2bf5; color: white; border: 1px solid #ffffff38; border-radius: 16px; padding: 16px; box-shadow: 0 12px 40px #0006; pointer-events: auto; }
+#mundi-root .mu-ec-choice strong { padding: 3px 6px 7px; }
+#mundi-root .mu-ec-choice button { text-align: left; white-space: normal; padding: 10px 12px; border-radius: 9px; background: #ffffff14; color: white; }
+#mundi-root .mu-ec-choice button:hover { background: var(--accent,#3562af); }
 /* Find a place (the map's bar): the search box under it and the places that match, with their map and the trip. */
 #mundi-root .mu-mapnav > button.is-on { box-shadow: 0 0 0 2px var(--accent) !important; }
 #mundi-root .mu-find { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: min(460px, calc(100vw - 32px)); display: grid; gap: 8px; padding: 10px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); text-align: left; }

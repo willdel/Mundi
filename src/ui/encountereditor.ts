@@ -1,0 +1,95 @@
+import { adultOn, cfg, esc, game, notify, saveGame, toast, type EncounterRule, type Save } from '../core/store.js';
+import { getWorld, type WorldDef } from '../core/world.js';
+import { gendersOf } from '../sim/gender.js';
+import { defaults } from '../sim/encounters.js';
+import { ACT, INPUT } from './reg.js';
+
+let draft: { g: Save; index: number; rule: EncounterRule; anywhere: boolean } | undefined;
+const blank = (): EncounterRule => ({ enabled: true, name: '', media: '', gender: '', outfits: '', places: [], side: 'right', prompt: '', choices: '' });
+const beach = (w: WorldDef): EncounterRule => ({
+    ...blank(), name: 'A wave catches the strap', gender: gendersOf(w).find(x => x.id === 'woman')?.id ?? '',
+    media: 'beach_mishap', outfits: 'swimwear, swimsuit, bikini, swim',
+    places: w.places.filter(p => /beach|seaside|seashore/i.test(p.name)).map(p => p.id),
+    prompt: 'A wave catches {character} by surprise and her swimsuit top slips loose. She covers herself and secures it. Show her immediate reaction and pause for {{user}}.',
+    choices: 'I turn away to give {character} privacy.\nI offer {character} my towel.\nI ask {character} if she is okay.',
+});
+const option = (v: string, name: string, selected: boolean) => `<option value="${esc(v)}" ${selected ? 'selected' : ''}>${esc(name)}</option>`;
+const check = (id: string, label: string, on: boolean) => `<label class="mu-check"><input type="checkbox" data-input="ec-${id}" ${on ? 'checked' : ''}>${esc(label)}</label>`;
+export function encounterEditor(g: Save, w: WorldDef) {
+    if (!adultOn(g)) return '<p>Adult content is off.</p>';
+    const c = cfg(g).encounters ?? defaults();
+    if (draft?.g !== g) draft = undefined;
+    if (!draft) return `<section class="mu-wc-sec mu-ec"><h3>Ecchi events</h3>
+        <p>For this save only. After a character replies, Mundi checks the scene and their event media. The AI narrates the selected event.</p>
+        ${check('enable', 'Enable for this adult cast (player and participants 18+)', c.enabled)}
+        <div class="mu-row"><label>Frequency<select data-input="ec-chance">${[[3,'Rare'],[10,'Occasional'],[25,'Frequent'],[100,'Every eligible turn']].map(([v,n]) => option(String(v), n + ' · ' + v + '%', c.chance === v)).join('')}</select></label>
+        <label>Cooldown (game minutes)<input type="number" min="0" max="1440" data-input="ec-cooldown" value="${c.cooldown}"></label>
+        <label>Daily maximum<input type="number" min="1" max="100" data-input="ec-limit" value="${c.limit}"></label></div>
+        <div class="mu-row"><button class="mu-primary" data-act="ec-edit">+ New event</button><button data-act="ec-edit" data-beach="1">Use beach example</button></div>
+        ${c.rules.map((r,i) => `<div class="mu-row"><button data-act="ec-edit" data-i="${i}">Edit · ${esc(r.name)}</button>
+        <small>${r.enabled ? '' : 'Paused · '}${esc(r.media)} · ${r.places.length ? r.places.length + ' locations' : 'Anywhere'}</small></div>`).join('')}</section>`;
+    const r = draft.rule;
+    const places = new Map(w.places.map(p => [p.id,p.name]));
+    if (!places.has(g.player.loc)) places.set(g.player.loc,'Current location');
+    const field = (k: 'name'|'media'|'outfits', label: string) => `<label>${label}<input data-input="ec-field" data-k="${k}" data-focus="ec-${k}" value="${esc(r[k])}"></label>`;
+    return `<section class="mu-wc-sec mu-ec"><h3>${draft.index < 0 ? 'New event' : 'Edit event'}</h3>
+        ${check('active','Active',r.enabled)}${field('name','Event name')}${field('media','Event label or video filename')}
+        <small>Example: beach_mishap uses event_beach_mishap.webp and its matching video. For a standalone video, enter beach_mishap.webm. Missing media skips the event.</small>
+        <div class="mu-row"><label>Gender<select data-input="ec-field" data-k="gender">${option('','Any',!r.gender)}${gendersOf(w).map(x=>option(x.id,x.name,x.id===r.gender)).join('')}</select></label>
+        <label>Popup<select data-input="ec-field" data-k="side">${option('left','Left',r.side==='left')}${option('right','Right',r.side==='right')}</select></label></div>
+        ${field('outfits','Outfit folders · comma separated')}<small>Blank matches any outfit. Use default for usual clothes.</small>
+        ${check('anywhere','Anywhere',draft.anywhere)}
+        ${draft.anywhere ? '' : `<div class="mu-ec-places" data-keep="ec-places">${[...places].map(([id,n])=>`<label><input type="checkbox" data-input="ec-place" value="${esc(id)}" ${r.places.includes(id)?'checked':''}> ${esc(n)}</label>`).join('')}</div>`}
+        <label>What happens<textarea rows="4" data-focus="ec-prompt" data-input="ec-field" data-k="prompt">${esc(r.prompt)}</textarea></label>
+        <label>Player responses · one per line<textarea rows="4" data-focus="ec-choices" data-input="ec-field" data-k="choices">${esc(r.choices)}</textarea></label>
+        <small>Use {character} and {{user}}. Responses go into the message box for review.</small>
+        <div class="mu-row"><button class="mu-primary" data-act="ec-save">Save event</button><button data-act="ec-cancel">Cancel</button>
+        ${draft.index >= 0 ? '<button data-act="ec-remove">Delete event</button>' : ''}</div></section>`;
+}
+function config() {
+    const g = game();
+    if (g && adultOn(g)) return cfg(g).encounters ??= defaults();
+}
+INPUT['ec-enable'] = el => { const c = config(); if (c) { c.enabled = el.checked; saveGame(); } };
+for (const k of ['chance','cooldown','limit'] as const) INPUT['ec-' + k] = el => {
+    const c = config();
+    if (c && el.value !== '' && el.validity.valid) { c[k] = Number(el.value); saveGame(); }
+};
+ACT['ec-edit'] = el => {
+    const g = game(), w = g && getWorld(g.world), c = config();
+    if (!g || !w || !c) return;
+    const index = Number(el.dataset.i ?? -1);
+    const rule = index >= 0 ? structuredClone(c.rules[index]) : el.dataset.beach ? beach(w) : blank();
+    draft = { g, index, rule, anywhere: !el.dataset.beach && !rule.places.length };
+    notify();
+};
+INPUT['ec-field'] = el => {
+    const k = el.dataset.k;
+    if (draft && (k === 'name' || k === 'media' || k === 'gender' || k === 'outfits' || k === 'prompt' || k === 'choices')) draft.rule[k] = el.value;
+    if (draft && k === 'side') draft.rule.side = el.value === 'left' ? 'left' : 'right';
+};
+INPUT['ec-active'] = el => { if (draft) draft.rule.enabled = el.checked; };
+INPUT['ec-anywhere'] = el => { if (draft) { draft.anywhere = el.checked; notify(); } };
+INPUT['ec-place'] = el => {
+    if (!draft) return;
+    const ids = new Set(draft.rule.places);
+    if (el.checked) ids.add(el.value); else ids.delete(el.value);
+    draft.rule.places = [...ids];
+};
+ACT['ec-cancel'] = () => { draft = undefined; notify(); };
+ACT['ec-remove'] = () => {
+    const c = config();
+    if (!draft || draft.g !== game() || !c || draft.index < 0 || !confirm('Delete this rule? Media files will stay in place.')) return;
+    c.rules.splice(draft.index, 1); draft = undefined; saveGame(); notify();
+};
+ACT['ec-save'] = () => {
+    const c = config();
+    if (!draft || !c || draft.g !== game()) return;
+    const r = draft.rule;
+    if (!r.name.trim() || !r.media.trim() || !r.prompt.trim() || !r.choices.trim()) return toast('Enter a name, media, narration and at least one response.', 'warn');
+    if (!draft.anywhere && !r.places.length) return toast('Choose a location or select Anywhere.', 'warn');
+    if (draft.anywhere) r.places = [];
+    r.media = r.media.trim();
+    c.rules[draft.index < 0 ? c.rules.length : draft.index] = r;
+    draft = undefined; saveGame(); notify();
+};

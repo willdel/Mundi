@@ -1,3 +1,4 @@
+import { cancelEncounter, choicesHtml } from './encounters.js';
 import { clearSpriteEvents } from './spriteevents.js';
 import { drawThumbs } from './thumbs.js';
 import { htmlText } from '../core/safe.js';
@@ -133,7 +134,7 @@ export function render() {
     // only what changed is redrawn (morph), so nothing else on screen "resets"
     // the dialog that gets the screen is picked first: the HUD's ask cards wait while there is one (ui/attention.ts)
     const dlg = inGame() ? dialogHtml() : (noDialog(), '');
-    morph(main, `${body()}${inGame() ? hudHtml() + phoneHtml() + itemViewHtml() + helpHtml() + coursesHtml() + rpgOverlays() + dlg + diceHtml() : ''}${updateHtml()}${whatsNewHtml()}${tutorialHtml()}${state.busy ? `<div class="mu-busy"><i></i><span>${state.busy}…</span></div>` : ''}`);
+    morph(main, `${body()}${state.view === 'scene' ? choicesHtml() : ''}${inGame() ? hudHtml() + phoneHtml() + itemViewHtml() + helpHtml() + coursesHtml() + rpgOverlays() + dlg + diceHtml() : ''}${updateHtml()}${whatsNewHtml()}${tutorialHtml()}${state.busy ? `<div class="mu-busy"><i></i><span>${state.busy}…</span></div>` : ''}`);
     lockView(main);   // (the world creator opened only to look: its fields drawn disabled)
     { const g = game(); rainAmbience(!!g && inGame() && (state.view === 'map' || state.view === 'scene') && weatherHere(g, getWorld(g.world)).rain); }   // rain you can hear
     { const g = game(), w = g && getWorld(g.world); syncAmbience(g && w && inGame() && (state.view === 'map' || state.view === 'scene') ? soundsAt(g, w) : [], w); }   // (E12) the place's sounds
@@ -164,7 +165,7 @@ export function render() {
     drawThumbs(main);
     if (state.view === 'map') applyMapView();
     if (state.view === 'scene' || state.view === 'chat') afterScene(main);
-    else clearSpriteEvents();
+    else { clearSpriteEvents(); cancelEncounter(); }
 }
 
 // The clock and HUD text, every game minute, without redrawing the screen.
@@ -201,6 +202,7 @@ export function openApp() {
 }
 
 export function closeApp() {
+    cancelEncounter();
     clearSpriteEvents();
     const r = root();
     state.open = false;

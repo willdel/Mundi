@@ -1,3 +1,4 @@
+import { cancelEncounter, queueEncounter } from './ui/encounters.js';
 import { clearSpriteEvents, receivedEvent, importSpriteSettings, registerEventCommand } from './ui/spriteevents.js';
 // Mundi: an open-world RPG creator for SillyTavern. Entry point: waits for SillyTavern, mounts the screen,
 // adds the launcher and follows SillyTavern's events (generation, streaming, chat changes).
@@ -133,6 +134,10 @@ function follow() {
     // someone answered you in the scene: you're talking (they're with you for a while, sim/social.ts), and someone you
     // did not know is now someone you know. A reply you stopped counts for neither: you cut it off.
     on('MESSAGE_RECEIVED', receivedEvent);
+    on('MESSAGE_RECEIVED', queueEncounter);
+    on('MESSAGE_SENT', (id: number) => { if (chat()[id]?.is_user) cancelEncounter(); });
+    on('CHAT_CHANGED', cancelEncounter);
+    on('GENERATION_STOPPED', cancelEncounter);
     on('MESSAGE_RECEIVED', async (id: number) => {
         const { game, saveGame } = await import('./core/store.js');
         const g = game(); const m: any = (globalThis as any).SillyTavern?.getContext?.().chat?.[id];

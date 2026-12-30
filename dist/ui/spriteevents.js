@@ -379,8 +379,7 @@ async function videoExists(path) {
         return false;
     }
 }
-async function show(who, image, slot, list) {
-    const ticket = ++pending[slot], chat = currentChatId();
+export async function resolveMedia(who, image, list) {
     const custom = savedEvents(who).find(e => e.id === labelOf(image));
     const label = custom?.image ?? labelOf(image);
     if (custom)
@@ -402,6 +401,31 @@ async function show(who, image, slot, list) {
                 }
             }
     }
+    return { poster, video, custom, label };
+}
+export async function encounterMedia(who, image) {
+    const media = await resolveMedia(who, image);
+    if (media.video)
+        return media;
+    if (!media.poster)
+        return;
+    const img = new Image();
+    img.src = media.poster;
+    try {
+        await img.decode();
+        return media;
+    }
+    catch {
+        return;
+    }
+}
+export function dismissEncounter(slot) {
+    if (document.getElementById('mu-event-' + slot)?.hasAttribute('data-encounter'))
+        close(slot);
+}
+export async function show(who, image, slot, list, prepared) {
+    const ticket = ++pending[slot], chat = currentChatId();
+    const { poster, video, custom, label } = prepared ?? await resolveMedia(who, image, list);
     const root = document.getElementById(ROOT_ID);
     if (pending[slot] !== ticket || !root || !state.open || chat !== currentChatId())
         return;
@@ -413,6 +437,8 @@ async function show(who, image, slot, list) {
     const box = document.createElement('aside');
     box.className = 'mu-event-popup';
     box.id = 'mu-event-' + slot;
+    if (prepared)
+        box.setAttribute('data-encounter', '');
     const bar = document.createElement('header');
     bar.textContent = baseSpriteFolder(who) + ' · ' + (custom?.name ?? title(image));
     const dismiss = document.createElement('button');
