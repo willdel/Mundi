@@ -194,7 +194,19 @@ assert.deepEqual(walkIn.homeRooms,['bath']);
 let there = true;
 roomRules.unshift((_g,_w,r) => r.avatar === a && there ? 'bath' : 'living');
 const observe = async (present) => { there = present; changed(); await observeArrivals(()=>0); };
-let hasMedia = false;
+const { requiredActions, linkedAction } = await D('sim/encounters');
+assert.deepEqual(walkIn.playerActions,['shower']);
+assert.deepEqual(requiredActions({...walkIn,playerActions:undefined}),['shower']);
+assert.deepEqual(requiredActions({...walkIn,playerActions:[]}),[]);
+ACT['ec-edit']({dataset:{i:String(c.rules.length-1)}});
+INPUT['ec-action']({checked:false,value:'shower'});
+INPUT['ec-action']({checked:true,value:'washup'});
+assert.match(encounterEditor(g,w),/value="washup" checked/);
+ACT['ec-cancel']();
+assert.deepEqual(walkIn.playerActions,['shower']);
+const showerAction = w.actions.find(x=>x.id==='shower');
+assert.ok(linkedAction(g,w,showerAction));
+let hasMedia = true;
 globalThis.fetch = async (_,opts) => opts?.method === 'HEAD' ? {ok:false} :
     {ok:true,json:async()=>hasMedia ? [{label:'event_shower_walkin',path:'/walkin.webp'}] : []};
 ctx.generateRaw = async ({prompt}) => {
@@ -203,6 +215,27 @@ ctx.generateRaw = async ({prompt}) => {
     return 'The visitor apologizes.';
 };
 await observe(true);
+await observe(false);
+await observe(true); // idle with media
+assert.equal(sent,3);
+const { startSceneAction } = await D('sim/actions');
+const running = startSceneAction(g,w,showerAction);
+running.roomId = 'bath';
+assert.ok(matches(g,w,a).includes(walkIn));
+running.a = {...showerAction,id:'washup'};
+assert.ok(!matches(g,w,a).includes(walkIn));
+running.a = showerAction;
+const { sceneActRow } = await D('ui/sceneact');
+assert.match(sceneActRow(g,w),/act-advance/);
+const { sceneActStep, sceneActLeft } = await D('sim/actions');
+sceneActStep(g,w,'',5);
+assert.equal(sceneActLeft(g),showerAction.minutes - 5);
+running.until = nowAbs(g);
+assert.ok(!matches(g,w,a).includes(walkIn));
+running.until += 20;
+await observe(true); // already present
+assert.equal(sent,3);
+hasMedia = false;
 await observe(false);
 await observe(true); // missing media
 assert.equal(sent,3);

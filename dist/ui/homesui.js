@@ -1,3 +1,5 @@
+import { sceneAct } from '../sim/actions.js';
+import { finishFirst } from './sceneact.js';
 import { queueRoomEntry } from './encounters.js';
 // Owning a home, on the phone's Homes app: the home you own (its upkeep, what it would sell for, its rooms), your
 // second home, homes for sale, the Rooms view (the fixtures that fit a house of yours), and the questions a purchase or
@@ -368,6 +370,8 @@ Object.assign(ACT, {
             return;
         const before = roomNow(c.g, c.w)?.id;
         const door = roomDoor(c.g, c.w, el.dataset.room ?? ''); // (someone's bedroom: you knock first)
+        if (door.ok && before !== el.dataset.room && sceneAct(c.g)?.roomId)
+            finishFirst(c.g, c.w);
         const why = door.ok ? enterRoom(c.g, c.w, el.dataset.room ?? '') : door.text;
         if (why) {
             toast(why, 'info');

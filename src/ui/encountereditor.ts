@@ -1,10 +1,10 @@
 import { adultOn, cfg, esc, game, notify, saveGame, toast, type EncounterRule, type Save } from '../core/store.js';
 import { getWorld, type WorldDef } from '../core/world.js';
 import { gendersOf } from '../sim/gender.js';
-import { defaults, roomOptions } from '../sim/encounters.js';
+import { defaults, requiredActions, roomOptions } from '../sim/encounters.js';
 import { ACT, INPUT } from './reg.js';
 
-let draft: { g: Save; index: number; rule: EncounterRule; anywhere: boolean } | undefined;
+let draft: { g: Save; index: number; rule: EncounterRule; search?: string; anywhere: boolean } | undefined;
 const blank = (): EncounterRule => ({ enabled: true, name: '', media: '', gender: '', outfits: '', places: [], side: 'right', prompt: '', choices: '' });
 const triggers = { conversation: 'Conversation', entry: 'Room entry', both: 'Both (conversation + room entry)', arrival: 'Character enters' };
 const shower = (): EncounterRule => ({
@@ -14,7 +14,7 @@ const shower = (): EncounterRule => ({
     choices: 'I apologize and close the door.\nI step outside and offer to come back later.',
 });
 const walkIn = (): EncounterRule => ({
-    ...blank(), name: 'Unexpected visitor', media: 'shower_walkin', trigger: 'arrival',
+    ...blank(), name: 'Unexpected visitor', media: 'shower_walkin', trigger: 'arrival', playerActions: ['shower'],
     allHomes: true, homeRooms: ['bath'],
     prompt: '{{user}} is already showering behind the curtain when {character} opens the bathroom door. Hearing the water, {character} apologizes and turns away. Pause for {{user}} to respond.',
     choices: 'I call out that the bathroom is occupied.\nI ask {character} to close the door.\nI let {character} know I will be out in a minute.',
@@ -41,13 +41,23 @@ export function encounterEditor(g: Save, w: WorldDef) {
         <label>Daily maximum<input type="number" min="1" max="100" data-input="ec-limit" value="${c.limit}"></label></div>
         <div class="mu-row"><button class="mu-primary" data-act="ec-edit">+ New event</button><button data-act="ec-edit" data-beach="1">Use beach example</button><button data-act="ec-edit" data-shower="1">Use shower example</button><button data-act="ec-edit" data-walkin="1">Use walk-in example</button></div>
         ${c.rules.map((r,i) => `<div class="mu-row"><button data-act="ec-edit" data-i="${i}">Edit · ${esc(r.name)}</button>
-        <small>${r.enabled ? '' : 'Paused · '}${triggers[r.trigger ?? 'conversation']} · ${esc(r.media)} · ${r.allHomes ? 'All houses and apartments' + (r.homeRooms?.length ? ' · ' + esc(r.homeRooms.map(k => rooms.get(k) ?? k).join(', ')) : '') + (r.places.length ? ' + ' + r.places.length : '') : r.places.length ? r.places.length + ' locations' : 'Anywhere'}</small></div>`).join('')}</section>`;
+        <small>${r.enabled ? '' : 'Paused · '}${triggers[r.trigger ?? 'conversation']} · ${esc(r.media)}${requiredActions(r).length ? " · During " + esc(requiredActions(r).join(", ")) : ""} · ${r.allHomes ? 'All houses and apartments' + (r.homeRooms?.length ? ' · ' + esc(r.homeRooms.map(k => rooms.get(k) ?? k).join(', ')) : '') + (r.places.length ? ' + ' + r.places.length : '') : r.places.length ? r.places.length + ' locations' : 'Anywhere'}</small></div>`).join('')}</section>`;
     const r = draft.rule;
+    const selected = requiredActions(r);
+    const query = draft.search?.trim().toLowerCase() ?? '';
+    const actions = new Map(w.actions.filter(a => a.minutes > 0 && !a.outing)
+        .sort((a,b) => a.label.localeCompare(b.label)).map(a => [a.id, a.label + ' (' + a.id + ')']));
+    for (const id of selected) if (!actions.has(id)) actions.set(id, id + ' (unavailable)');
     const places = new Map(w.places.map(p => [p.id,p.name]));
     if (!places.has(g.player.loc)) places.set(g.player.loc,'Current location');
     const field = (k: 'name'|'media'|'outfits', label: string) => `<label>${label}<input data-input="ec-field" data-k="${k}" data-focus="ec-${k}" value="${esc(r[k])}"></label>`;
     return `<section class="mu-wc-sec mu-ec"><h3>${draft.index < 0 ? 'New event' : 'Edit event'}</h3>
         <label>Trigger<select data-input="ec-field" data-k="trigger">${Object.entries(triggers).map(([v,n])=>option(v,n,(r.trigger ?? 'conversation') === v)).join('')}</select></label>
+        <fieldset><legend>Required player action</legend>
+        <small>Leave empty for any activity, including idle. Otherwise one selected action must be in progress. Use Character enters for walk-ins.</small>
+        <input data-input="ec-search" data-focus="ec-search" placeholder="Find a timed action by name or ID" value="${esc(draft.search ?? '')}">
+        <div class="mu-ec-places">${[...actions].filter(([id,label]) => selected.includes(id) || label.toLowerCase().includes(query)).map(([id,label]) =>
+            `<label class="mu-check"><input type="checkbox" data-input="ec-action" value="${esc(id)}" ${selected.includes(id) ? 'checked' : ''}>${esc(label)}</label>`).join('') || 'No matching actions'}</div></fieldset>
         <small>Room entry checks who is there when you arrive. Character enters checks newcomers while you stay put. Both directions exclude companions following you. Gender, outfit and media refer to the NPC.</small>
         ${check('active','Active',r.enabled)}${field('name','Event name')}${field('media','Event label or video filename')}
         <small>Example: beach_mishap uses event_beach_mishap.webp and its matching video. For a standalone video, enter beach_mishap.webm. Missing media skips the event.</small>
@@ -80,6 +90,7 @@ ACT['ec-edit'] = el => {
     if (!g || !w || !c) return;
     const index = Number(el.dataset.i ?? -1);
     const rule = index >= 0 ? structuredClone(c.rules[index]) : el.dataset.walkin ? walkIn() : el.dataset.shower ? shower() : el.dataset.beach ? beach(w) : blank();
+    rule.playerActions = [...requiredActions(rule)];
     draft = { g, index, rule, anywhere: !el.dataset.beach && !rule.allHomes && !rule.places.length };
     notify();
 };
@@ -88,6 +99,14 @@ INPUT['ec-field'] = el => {
     if (draft && (k === 'name' || k === 'media' || k === 'gender' || k === 'outfits' || k === 'prompt' || k === 'choices')) draft.rule[k] = el.value;
     if (draft && k === 'trigger' && (el.value === 'arrival' || el.value === 'entry' || el.value === 'both' || el.value === 'conversation')) draft.rule.trigger = el.value;
     if (draft && k === 'side') draft.rule.side = el.value === 'left' ? 'left' : 'right';
+};
+INPUT['ec-search'] = el => { if (draft) { draft.search = el.value; notify(); } };
+INPUT['ec-action'] = el => {
+    if (!draft) return;
+    const ids = new Set(draft.rule.playerActions);
+    if (el.checked) ids.add(el.value); else ids.delete(el.value);
+    draft.rule.playerActions = [...ids];
+    notify();
 };
 INPUT['ec-active'] = el => { if (draft) draft.rule.enabled = el.checked; };
 INPUT['ec-anywhere'] = el => { if (draft) { draft.anywhere = el.checked; notify(); } };

@@ -237,7 +237,9 @@ does not count as entering. **Use shower example** sets up a bathroom rule with 
 Choose **Character enters** for the reverse situation. Mundi checks only newcomers while you stay
 in the same room. The arriving character supplies the gender, outfit and matching media. Choose
 **Use walk-in example** for a bathroom rule using `event_shower_walkin.webp` in their sprite folder.
-The example assumes the player is showering. It does not require an active shower action.
+The walk-in example requires the player to be taking a shower when someone enters. In **World → Ecchi events**, choose **Character enters** and search for `shower` under **Required player action**. Select multiple timed actions to allow any one of them, or clear all selections to allow idle time too.
+
+Linked actions stay active even when you are alone. In turn-based play, use **Continue** to advance up to five game minutes or **Finish now** to end the action. Starting a shower does not count as an arrival.
 
 The default
 **Occasional** setting gives a 10% chance, with a two-hour in-game cooldown and a maximum of three

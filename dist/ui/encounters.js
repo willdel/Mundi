@@ -2,7 +2,7 @@ import { adultOn, cfg, esc, game, nowAbs, notify, saveGame, SAVE, state, toast }
 import { getWorld } from '../core/world.js';
 import { aiLangNote } from '../core/i18n.js';
 import { chat, charOf, currentChatId, me, narratorLine, quiet, speakerOf } from '../st/bridge.js';
-import { clothes, currentRoom, matches, record } from '../sim/encounters.js';
+import { activeAction, requiredActions, clothes, currentRoom, matches, record } from '../sim/encounters.js';
 import { isWith } from '../sim/social.js';
 import { sceneHere, roomNow } from '../sim/homerooms.js';
 import { placeOf } from '../sim/places.js';
@@ -128,6 +128,7 @@ export async function attempt(id, rev = revision, random = Math.random, arrivals
     const g = game(), w = g && getWorld(g.world);
     if (!g || !w || pending)
         return;
+    const started = activeAction(g, w);
     const entry = id === null, m = entry ? null : chat()[id];
     const speaker = speakerOf(m);
     let turn;
@@ -167,14 +168,15 @@ export async function attempt(id, rev = revision, random = Math.random, arrivals
             return;
         if (!media)
             continue;
-        const alive = () => valid() && rulesFor(a).includes(rule);
+        const alive = () => valid() && rulesFor(a).includes(rule) &&
+            (!requiredActions(rule).length || activeAction(g, w) === started);
         if (!alive())
             return;
         const name = g.cast[a].name, player = me();
         const fill = (s) => s.replaceAll('{character}', () => name).replaceAll('{{user}}', () => player);
         const personality = String(charOf(a)?.personality ?? '').slice(0, 700);
         const recent = arrivals ? 'The player was already in this room. ' + name + ' just walked in. Do not reverse their roles.' : entry ? 'The player just entered this room. The character was already here. No conversation has started.' : chat().slice(Math.max(0, id - 3), id + 1).map(x => String(x.name) + ': ' + String(x.mes).slice(-500)).join('\n');
-        const prompt = `Location: ${placeOf(g, w, loc)?.name ?? loc}${room ? ', ' + room.name : ''}. Character: ${name}. Outfit: ${clothes(g, w, a) || 'usual clothes'}. Player: ${player}.
+        const prompt = `Location: ${placeOf(g, w, loc)?.name ?? loc}${room ? ', ' + room.name : ''}. Character: ${name}. Outfit: ${clothes(g, w, a) || 'usual clothes'}. Player: ${player}.${started && requiredActions(rule).length ? " Current player action: " + started.a.label : ""}
 Character personality: ${personality}
 Scene context:
 ${recent}

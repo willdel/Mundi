@@ -1,3 +1,4 @@
+import { linkedAction } from '../sim/encounters.js';
 import { queueRoomEntry } from './encounters.js';
 // The world map: full screen, zoom and drag, a pin for every place. Hovering a pin opens a small card next to it
 // (what the place is, who is there; at your own place, what you can do). Clicking a pin goes there.
@@ -777,7 +778,7 @@ Object.assign(ACT, {
         if (isDoing()) return;
         actionSound(a.effects, a.id);
         // (E14.6) played out in the scene: it becomes the scene's focus while the clock runs (ui/sceneact.ts)
-        if (state.view === 'scene' && playsInScene(g, w, a)) return startInScene(g, w, a);
+        if (state.view === 'scene' && (playsInScene(g, w, a) || linkedAction(g,w,a))) return startInScene(g, w, a);
         finishFirst(g, w, true);   // one going on in the scene ends first
         if (a.minutes >= 60) await verdictNow(g, w, 'a long action');   // an hour or more ends the scene
         // (adult) a private action can be stopped before it plays (not in the mood, a hard limit, getting caught): the

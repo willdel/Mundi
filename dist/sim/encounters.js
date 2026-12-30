@@ -1,5 +1,6 @@
 import { adultOn, cfg, nowAbs } from '../core/store.js';
 import { extraRooms, isHome, placeOf, roomsOn } from './places.js';
+import { sceneAct } from './actions.js';
 import { isScenario } from '../core/world.js';
 import { isMinor } from './family.js';
 import { genderOf } from './gender.js';
@@ -49,15 +50,41 @@ export function currentRoom(g, w) {
 }
 export const defaults = () => ({ enabled: false, chance: 10, cooldown: 120, limit: 3, rules: [] });
 export const clothes = (g, w, a) => manualOutfit(g, w, a) ?? outfitOf(a);
-export function eligible(rule, gender, outfit, location, homeRoom = false, type) {
+// Old saves have no playerActions field. Upgrade only the bundled walk-in example.
+export function requiredActions(rule) {
+    if (rule.playerActions)
+        return rule.playerActions;
+    return rule.trigger === 'arrival' && rule.media === 'shower_walkin' &&
+        rule.prompt.startsWith('{{user}} is already showering behind the curtain') ? ['shower'] : [];
+}
+export function activeAction(g, w) {
+    const act = sceneAct(g);
+    if (!act || act.priv?.stop || act.place !== g.player.loc || nowAbs(g) < act.start || nowAbs(g) >= act.until)
+        return;
+    if (act.roomId !== undefined && act.roomId !== roomNow(g, w)?.id)
+        return;
+    return act;
+}
+function locationMatches(rule, location, homeRoom, type) {
     const home = isHome(location) || homeRoom;
     if (home && rule.allHomes && rule.homeRooms?.length && (!type || !rule.homeRooms.includes(type)))
         return false;
+    return (!rule.allHomes && !rule.places.length) || rule.places.includes(location) || (!!rule.allHomes && home);
+}
+// Linked solo actions need a duration in the scene, even in Home mode.
+export function linkedAction(g, w, a) {
+    const c = cfg(g).encounters;
+    if (!adultOn(g) || !c?.enabled || a.outing || !(a.minutes > 0))
+        return false;
+    const room = currentRoom(g, w);
+    return c.rules.some(r => r.enabled && requiredActions(r).includes(a.id) &&
+        locationMatches(r, g.player.loc, !!room, room && roomType(room) || undefined));
+}
+export function eligible(rule, gender, outfit, location, homeRoom = false, type) {
     const folders = rule.outfits.toLowerCase().split(',').map(x => x.trim()).filter(Boolean);
     return rule.enabled && !!rule.media.trim() && !!rule.prompt.trim() &&
         (!rule.gender || rule.gender === gender) &&
-        ((!rule.allHomes && !rule.places.length) || rule.places.includes(location) ||
-            (rule.allHomes === true && home)) &&
+        locationMatches(rule, location, homeRoom, type) &&
         (!folders.length || folders.includes(outfit.toLowerCase() || 'default'));
 }
 export function ready(c, time) {
@@ -81,5 +108,9 @@ export function matches(g, w, avatar) {
         return [];
     const outfit = clothes(g, w, avatar);
     const room = currentRoom(g, w);
-    return c.rules.filter(rule => eligible(rule, genderOf(g, avatar), outfit, g.player.loc, !!room, room ? roomType(room) : undefined));
+    const action = activeAction(g, w)?.a.id;
+    return c.rules.filter(rule => {
+        const ids = requiredActions(rule);
+        return (!ids.length || (!!action && ids.includes(action))) && eligible(rule, genderOf(g, avatar), outfit, g.player.loc, !!room, room ? roomType(room) : undefined);
+    });
 }

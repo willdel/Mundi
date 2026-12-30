@@ -1,7 +1,9 @@
+import { linkedAction } from '../sim/encounters.js';
+import { roomNow } from '../sim/homerooms.js';
 // An action played out in the scene (E14.6), on the screen: starting it from the things to do, the row that shows it
 // going on (click it to finish now), the clock moving with each line you send (as talk does), and finishing it before you leave,
 // sleep or do something else. What it does is in sim/actions.ts.
-import { esc, game, toast, notify, saveGame } from '../core/store.js';
+import { clockMode, state, esc, game, toast, notify, saveGame } from '../core/store.js';
 import { getWorld } from '../core/world.js';
 import { ACT } from './reg.js';
 import { sceneAct, sceneActLeft, startSceneAction, sceneActStep, finishSceneAction } from '../sim/actions.js';
@@ -16,6 +18,8 @@ export async function startInScene(g, w, a) {
     if (sceneAct(g))
         finishSceneAction(g, w);
     const act = startSceneAction(g, w, a);
+    if (linkedAction(g, w, a))
+        act.roomId = roomNow(g, w)?.id;
     if (act.priv?.stop)
         finishSceneAction(g, w); // (adult) a private action a check stopped ends at once with that
     else
@@ -30,9 +34,10 @@ export function sceneActRow(g, w) {
     const act = sceneAct(g);
     if (!act || act.place !== g.player.loc)
         return '';
-    void w;
     const left = sceneActLeft(g);
-    return `<button class="mh-act mh-glass is-quest" data-act="act-finish" title="Finish it now (the rest of its time passes)"><i>${esc(act.a.icon ?? '⏳')}</i><b>${esc(act.a.label)}</b><small>Going on${act.with.length ? ` · with <span data-notr>${esc(names(g, act.with))}</span>` : ''} · about ${esc(String(left))} min left · Finish now</small></button>`;
+    const step = clockMode(g) === 'action' && left > 0 && linkedAction(g, w, act.a)
+        ? `<button class="mh-act mh-glass" data-act="act-advance"><b>Continue · ${Math.min(5, left)} min</b><small>Let time pass</small></button>` : '';
+    return step + `<button class="mh-act mh-glass is-quest" data-act="act-finish" title="Finish it now (the rest of its time passes)"><i>${esc(act.a.icon ?? '⏳')}</i><b>${esc(act.a.label)}</b><small>Going on${act.with.length ? ` · with <span data-notr>${esc(names(g, act.with))}</span>` : ''} · about ${esc(String(left))} min left · Finish now</small></button>`;
 }
 /** A line you sent (SillyTavern's MESSAGE_SENT): the clock of the action going on moves by the line's talk minutes
  *  (none with talk time off), and it may end
@@ -59,6 +64,16 @@ export function finishFirst(g, w, judge = false) {
     saveGame();
 }
 Object.assign(ACT, {
+    'act-advance': async () => {
+        const g = game(), w = g && getWorld(g.world), act = g && sceneAct(g);
+        if (!g || !w || !act || state.generating || clockMode(g) !== 'action' || !linkedAction(g, w, act.a))
+            return;
+        sceneActStep(g, w, '', 5);
+        runPlans();
+        saveGame();
+        await syncScene();
+        notify();
+    },
     'act-finish': async () => {
         const g = game();
         const w = g && getWorld(g.world);

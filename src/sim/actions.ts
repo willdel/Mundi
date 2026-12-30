@@ -180,7 +180,7 @@ export function actionLine(g: Save, w: WorldDef, a: ActionDef, roll: RollResult 
 /** An action going on in the scene: the action as it was offered (its price already paid), where, from when until
  *  when (absolute game minutes), who was with you, and the lines you sent while it ran (fingerprints, sim/msglog.ts:
  *  a line moves its clock once). */
-export interface SceneAct { a: ActionDef; place: string; start: number; until: number; with: string[]; lines: string[];
+export interface SceneAct { roomId?: string; a: ActionDef; place: string; start: number; until: number; with: string[]; lines: string[];
     /** (adult) a private action's check, kept for its result; `priv.stop`: it didn't play (it ends at once with that) */
     priv?: PrivateCtx }
 export const sceneAct = (g: Save): SceneAct | undefined => (g as any).act ?? undefined;
