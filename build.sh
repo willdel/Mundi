@@ -61,4 +61,5 @@ echo "version: $(tail -1 /tmp/mundi-version-test.log)"
 node tests/manualoutfit.test.mjs
 node tests/spriteevents.test.mjs
 node tests/encounters.test.mjs
+node tests/workoutfits.test.mjs
 echo "build ok"

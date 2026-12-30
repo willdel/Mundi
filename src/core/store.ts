@@ -153,6 +153,7 @@ export interface EncounterConfig {
     last?: number; count?: number;
 }
 export interface WorldCfg {
+    workOutfits?: Record<string, string[]>;
     encounters?: EncounterConfig;
  /** minutes pass with each message you send (default on), `msgMin`–`msgMax` by its length (sim/chattime.ts) */ perMessage?: boolean; msgMin?: number; msgMax?: number; /** Home: the housemates leave the house (work, errands, nights out; default on) */ npcOut?: boolean; travel?: number; decay?: number; seasonDays?: number; /** relationships (World → Rules → Relationships) */ rel?: RelCfg; lore?: string[]; clock?: 'action' | 'live'; /** open relationships: no jealousy, date several people freely */ poly?: boolean;
     /** (E15) adult content on (see adultOn) */ adult?: boolean }

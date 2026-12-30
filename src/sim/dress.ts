@@ -15,7 +15,9 @@ import { isScenario, systemOn, type WorldDef, type DressDef, type WearDef, type 
 import { outfitOf, wearOutfit, charOf } from '../st/bridge.js';
 import { tierLink } from './hooks.js';
 import { sceneHere } from './homerooms.js';
-import { exampleOf, slotAt, jobOf, workPlace } from './dayplan.js';
+import { hash, routineStep, workingAt } from './people.js';
+import { breakNow } from './daylife.js';
+import { exampleOf, shiftAt, slotAt, jobOf, workPlace } from './dayplan.js';
 import { festivalsOn } from './festivals.js';
 import { placeOf, isHome } from './places.js';
 import { whenHolds, personNamed, parseWhen, levelHolds } from './when.js';
@@ -82,7 +84,7 @@ export function workKindsHere(g: Save, w: WorldDef, avatar: string): string[] {
  *  `bump`: a private place and someone close: one level bolder than in public; `room`: a Home's room code, which
  *  nobody follows past their comfort; `outfit`: the very outfit the story says they have on (sim/storydress.ts);
  *  `day`: the day whose pick it is (a night that goes past midnight keeps the one it started with). */
-export interface DressNeed { code?: string; kind?: string; level?: number; explicit?: boolean; bump?: boolean; room?: boolean; outfit?: string; day?: number }
+export interface DressNeed { work?: { job: string; seed: number }; code?: string; kind?: string; level?: number; explicit?: boolean; bump?: boolean; room?: boolean; outfit?: string; day?: number }
 /** Codes other parts of the game set for someone in the scene, before any other (outside a Home): (adult industry) the
  *  performers of a shoot (sim/onset.ts: undressed for the scene just shot, a robe between takes). Null: no say. */
 export const dressRules: ((g: Save, w: WorldDef, avatar: string) => DressNeed | null)[] = [];
@@ -120,11 +122,32 @@ export function needFor(g: Save, w: WorldDef, avatar: string): DressNeed | null 
 const wordOf = (n: DressNeed | null) => n?.code ?? n?.kind ?? '';
 /** What the codes alone call for someone, as a word (an outfit's name or a kind; empty: nothing). */
 export const codeFor = (g: Save, w: WorldDef, avatar: string) => wordOf(codeNeed(g, w, avatar));
+// Seed the draw by shift start so returning to the scene or loading a save never rerolls it.
+function workDress(g: Save, w: WorldDef, avatar: string): DressNeed | null {
+    const r = g.cast[avatar], at = nowAbs(g);
+    if (!r?.occupation || !systemOn(w, 'jobs') || workingAt(g, w, r, at) !== g.player.loc) return null;
+    const late = breakNow(g, w, r, at);
+    const time = late?.kind === 'late' ? late.from - 1 : at;
+    const shift = shiftAt(g, w, r, at) ?? (time !== at ? shiftAt(g, w, r, time) : null);
+    const start = shift?.from ?? Math.floor(time / 1440) * 1440 + routineStep(r, time)[0] * 60;
+    const seed = hash([avatar, r.occupation, start].join('|'));
+    return { code: 'uniform', work: { job: r.occupation, seed } };
+}
+
+export function workFolders(text: string): string[] {
+    const names = new Map<string, string>();
+    for (const s of text.split(',')) {
+        const name = s.trim();
+        if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
+    }
+    return [...names.values()];
+}
+
 /** What the codes call for one person in the scene, or null. A Home's room code; else, with adult content on, the people
  *  taking part in a private action with you undress (or, when it has a dress code, put that on, up to explicit, and
  *  whoever of the world's people it has no outfit for undresses anyway); else
  *  (the `dress` system) an action's code for the people doing it with you, a street story's for the people it names,
- *  a standing appointment's for the people at it here, a festival's for everyone at its places on its days, then the
+ *  a standing appointment's for the people at it here, a work outfit on shift, a festival's for everyone at its places on its days, then the
  *  place's for everyone here. */
 export function codeNeed(g: Save, w: WorldDef, avatar: string): DressNeed | null {
     // (your home: someone close goes a level bolder)
@@ -153,6 +176,8 @@ export function codeNeed(g: Save, w: WorldDef, avatar: string): DressNeed | null
     if (s && holds(g, w, s.dress, `story|${s.id}`) && named(g, storyPeople(s), avatar)) return fromCode(g, w, s.dress!, avatar, !!s.adult);
     const r = g.cast[avatar], slot = r ? slotAt(g, w, r, nowAbs(g)) : null;
     if (slot?.kind === 'ritual' && slot.place === g.player.loc && holds(g, w, slot.dress, `ritual|${slot.key ?? avatar}`)) return fromCode(g, w, slot.dress!, avatar, false);
+    const uniform = workDress(g, w, avatar);
+    if (uniform) return uniform;
     const f = festivalHere(g, w);
     if (f) return fromCode(g, w, f.dress!, avatar, !!f.adult);
     const p = placeOf(g, w, g.player.loc);
@@ -209,14 +234,30 @@ export function chooseWear(g: Save, w: WorldDef, avatar: string, need: DressNeed
 // isn't here now. `has`: the outfits someone has, given a code (null while still looking: nothing changes yet);
 // `ready`: whether one of the world's outfits is in their Expressions yet (false: it's being uploaded, and the scene
 // syncs again when it's there).
-export function applyDress(g: Save, w: WorldDef, has: (avatar: string, code: string) => string[] | null, ready: (avatar: string, outfit: string) => boolean = () => true): boolean {
+export function applyDress(g: Save, w: WorldDef, has: (avatar: string, code: string, exact?: boolean) => string[] | null, ready: (avatar: string, outfit: string) => boolean = () => true): boolean {
     const worn = dressed(g), on = systemOn(w, 'dress'); let changed = false;
     const here = sceneHere(g, w).map(r => r.avatar);
     for (const a of new Set([...here, ...Object.keys(worn)])) {
         if (!g.cast[a]) { delete worn[a]; continue; }
         const need = here.includes(a) ? needFor(g, w, a) : null;
         let match: string | undefined;
-        if (need?.outfit) {
+        if (need?.work) {
+            const { job, seed } = need.work;
+            const configured = cfg(g).workOutfits?.[job];
+            const pool: string[] = [];
+            let pending = false;
+            const check = (name: string) => {
+                if (!canWear(g, w, a, name)) return;
+                const list = has(a, name, true);
+                if (!list) pending = true;
+                else if (list.includes(name)) pool.push(name);
+            };
+            if (Array.isArray(configured)) configured.forEach(check);
+            if (!pending && !pool.length) check('Uniform');
+            if (!pending && !pool.length) check('uniform');
+            if (pending) continue;
+            match = pool[Math.floor(seed / 4294967296 * pool.length)];
+        } else if (need?.outfit) {
             // the story's own pick: one of the world's outfits (uploaded the first time), else a folder they have
             const o = need.outfit;
             if (wearOf(g, w, a).some(([n]) => n === o)) { if (!ready(a, o)) continue; match = o; }
@@ -286,6 +327,12 @@ export function dressLine(g: Save, w: WorldDef): string {
         if (o === undefined) continue;
         skip.add(r.avatar);
         manual.push(r.name + ' ' + (o ? storyWords(g, w, r.avatar, o) : 'in their usual clothes'));
+    }
+    for (const r of sceneHere(g, w)) {
+        const a = r.avatar, o = dressed(g)[a];
+        if (skip.has(a) || !o || !needFor(g, w, a)?.work || outfitOf(a) !== o) continue;
+        skip.add(a);
+        manual.push(r.name + ' ' + storyWords(g, w, a, o) + ' (work outfit)');
     }
     const story = sceneHere(g, w).filter(r => !skip.has(r.avatar)).map(r => [r, needFor(g, w, r.avatar)?.outfit] as const).filter((x): x is readonly [typeof x[0], string] => !!x[1]);
     const told = story.length ? `What they have on now, as the story left it: ${story.map(([r, o]) => `${r.name} ${storyWords(g, w, r.avatar, o)}`).join('; ')}.` : '';

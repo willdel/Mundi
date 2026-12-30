@@ -1,4 +1,5 @@
 import { encounterEditor } from './encountereditor.js';
+import { workFolders } from '../sim/dress.js';
 // This world (the globe button, in game): the people who live here (job, home, routine), this save's notes,
 // the lorebooks the world uses, and the world's rules. "Advanced" shows the finer settings.
 import { castLevel, neighbors, NEIGHBORS_MIN, FRIEND_BOND } from '../sim/happenings.js';
@@ -44,7 +45,7 @@ import { gendersOf, cleanPerson } from '../sim/gender.js';
 import { ensureProfile } from '../sim/profiles.js';
 import { newPeopleBox } from './newpeople.js';
 import { chatTimeHtml } from './chattimeui.js';
-const TABS = [['people', 'People'], ['homes', 'Households'], ['house', 'The house'], ['needs', 'Needs'], ['save', "Author's Note"], ['lore', 'Lorebooks'], ['ai', 'AI context'], ['rules', 'World'], ['encounters', 'Ecchi events']];
+const TABS = [['people', 'People'], ['homes', 'Households'], ['house', 'The house'], ['needs', 'Needs'], ['save', "Author's Note"], ['lore', 'Lorebooks'], ['ai', 'AI context'], ['rules', 'World'], ['uniforms', 'Work outfits'], ['encounters', 'Ecchi events']];
 const WC = { tab: 'people', adv: false, who: '', adding: false, q: '', lq: '', back: 'map' };
 const opt = (v, label, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(label)}</option>`;
 const sameRoutine = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -340,7 +341,7 @@ export function worldCfgHtml() {
         return '';
     if (WC.tab === 'encounters' && !adultOn(g))
         WC.tab = 'rules';
-    const body = WC.tab === 'encounters' ? encounterEditor(g, w) : WC.tab === 'people' ? tabPeople(g, w) : WC.tab === 'homes' ? tabHouseholds(g, w) : WC.tab === 'house' ? tabHouse(w) : WC.tab === 'needs' ? tabNeeds(g, w) : WC.tab === 'ai' ? tabAiContext() : WC.tab === 'save' ? tabSave() : WC.tab === 'lore' ? tabLore(g) : tabRules(g, w);
+    const body = WC.tab === 'uniforms' ? workOutfitTab(g, w) : WC.tab === 'encounters' ? encounterEditor(g, w) : WC.tab === 'people' ? tabPeople(g, w) : WC.tab === 'homes' ? tabHouseholds(g, w) : WC.tab === 'house' ? tabHouse(w) : WC.tab === 'needs' ? tabNeeds(g, w) : WC.tab === 'ai' ? tabAiContext() : WC.tab === 'save' ? tabSave() : WC.tab === 'lore' ? tabLore(g) : tabRules(g, w);
     return `<div class="mu-settings mu-worldcfg">
         <div class="mu-subhead"><button data-act="wc-back" data-sfx="back">← Back</button><h2>${isScenario(w) ? 'This Home' : 'This world'}</h2><small data-notr>${esc(currentEntry()?.title ?? w.name)}</small>
             <label class="mu-switch-row"><span>Advanced</span><span class="mu-xswitch"><input type="checkbox" class="mu-toggle" data-input="wc-adv" ${WC.adv ? 'checked' : ''}><i></i></span></label></div>
@@ -351,6 +352,30 @@ export function worldCfgHtml() {
         </div></div>`;
 }
 /* ---------- actions ---------- */
+function workOutfitTab(g, w) {
+    const jobs = w.occupations.filter(o => !o.adult || adultOn(g)).sort((a, b) => a.name.localeCompare(b.name));
+    return `<section class="mu-wc-sec"><h3>Employee work outfits</h3>
+        <p>Enter sprite folder names separated by commas, using the exact spelling. Each employee wears one available outfit per shift. If none match, Mundi tries Uniform, then their usual clothes. Clear a field and save to reset that job.</p>
+        ${!systemOn(w, 'dress') || !systemOn(w, 'jobs') ? '<p>Enable jobs and automatic clothing in this world to use work outfits.</p>' : ''}
+        ${jobs.map(o => `<div class="mu-row"><label class="mu-field"><span>${esc(o.name)} · ${esc(w.places.find(p => p.id === o.place)?.name ?? o.place)}</span>
+            <input type="text" data-focus="work-${esc(o.id)}" placeholder="Uniform" value="${esc(cfg(g).workOutfits?.[o.id]?.join?.(', ') ?? '')}"></label>
+            <button data-act="wc-uniform" data-job="${esc(o.id)}">Save</button></div>`).join('') || '<small>No jobs available.</small>'}
+    </section>`;
+}
+ACT['wc-uniform'] = async (el) => {
+    const c = ctxGW(), job = el.dataset.job;
+    const input = el.parentElement?.querySelector('input');
+    if (!c || !job || !input || !c.w.occupations.some(o => o.id === job))
+        return;
+    const names = workFolders(input.value);
+    if (names.some(n => n === '.' || n === '..' || /[\\/:*?"<>|]/.test(n)))
+        return toast('Use folder names only, without paths.', 'warn');
+    const prefs = cfg(c.g);
+    prefs.workOutfits = { ...prefs.workOutfits, [job]: names };
+    input.value = names.join(', ');
+    await changed();
+    toast('Work outfits saved.', 'info');
+};
 const ctxGW = () => { const g = game(); const w = g && getWorld(g.world); return g && w ? { g, w } : null; };
 const changed = async () => { saveGame(); await syncScene(); refreshPrompt(); notify(); };
 const noteSave = () => { ctx().saveMetadataDebounced(); };

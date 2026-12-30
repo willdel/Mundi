@@ -21,7 +21,7 @@ import { stampOf, slotAt, shiftAt, shiftOn, scheduled, dayStep, dayOff, onVacati
 import { guestSpot } from './guests.js';
 import { homeIdAt } from './visitors.js';
 
-const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+export const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 
 // Outdoor places are the ones only for leisure (a park, a beach); a café or a mall has a roof.
 const outdoors = (w: WorldDef, id: string) => { const t = placeById(w, id)?.tags ?? []; return t.includes('leisure') && !t.some(x => ['food', 'shop', 'service', 'work', 'study'].includes(x)); };

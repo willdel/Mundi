@@ -17,7 +17,23 @@ export function addOutfit(avatar, name) {
     return n;
 }
 export function removeOutfit(avatar, name) { store()[avatar] = savedOutfits(avatar).filter(x => x !== name); saveSettings(); }
-export const forgetOutfits = (avatar) => found.delete(avatar);
+const workCache = new Map();
+export const forgetOutfits = (avatar) => { workCache.delete(avatar); return found.delete(avatar); };
+// Saved folder names may have no media. Probe the exact spelling and resync even on misses for fallback.
+export function workSprites(avatar, name) {
+    let cache = workCache.get(avatar);
+    if (!cache)
+        workCache.set(avatar, cache = new Map());
+    if (!cache.has(name)) {
+        cache.set(name, null);
+        void fetchSprites(avatar, name).then(async (list) => {
+            cache.set(name, list.length ? [name] : []);
+            await (await import('../sim/game.js')).syncScene();
+            notify();
+        });
+    }
+    return cache.get(name) ?? null;
+}
 async function look(avatar) {
     found.set(avatar, null);
     const hits = [];

@@ -190,6 +190,16 @@ choose an outfit, show an event or start an interaction. These controls work in 
 [VN NPC Sprites](https://github.com/willdel/sillytavern-vn-npc-sprites). If you keep that extension
 enabled, its **Scene** menu remains available in regular SillyTavern chats and stays hidden inside Mundi.
 
+### Employee work outfits
+
+Open **World → Work outfits** and save a comma-separated list for each job, such as
+`Dancer1, Dancer2, Dancer3`. Use the exact subfolder names in each employee's Expressions
+folder. Settings belong to the current save. On duty at their workplace, each employee
+gets one random available outfit per shift, including shifts crossing midnight. Reloading
+or revisiting keeps the same choice. If no custom folder is available, Mundi tries
+`Uniform`, then `uniform`, then the default sprites. Clear the list and save to use that
+fallback. Manual choices take priority until you select **Automatic**.
+
 ### Outfits and animated sprites
 
 - **Choose an outfit** to keep it across locations and reloads for that character in this save.

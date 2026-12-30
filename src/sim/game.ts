@@ -705,8 +705,8 @@ export function syncScene(): Promise<void> {
         await setPresent(gid, Object.keys(g.cast), talking);
         // what people wear: a Home's dress code, "naked" during a private action, or (dress) a place's, an action's or
         // a story's code (the outfits are looked up, and the world's uploaded, in the background; the next sync catches up)
-        { const { applyDress } = await import('./dress.js'); const { outfitsOf, hasOutfit } = await import('../ui/outfits.js');
-          applyDress(g, w, (a, code) => { const l = outfitsOf(a); const h = hasOutfit(a, code); return h === null ? null : h ? [...(l ?? []), code] : (l ?? []); },
+        { const { applyDress } = await import('./dress.js'); const { outfitsOf, hasOutfit, workSprites } = await import('../ui/outfits.js');
+          applyDress(g, w, (a, code, exact) => { if (exact) return workSprites(a, code); const l = outfitsOf(a); const h = hasOutfit(a, code); return h === null ? null : h ? [...(l ?? []), code] : (l ?? []); },
               (a, o) => outfitReady(w, a, o)); }
         followBackground(g, w);
         refreshPrompt();
