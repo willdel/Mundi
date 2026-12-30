@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="#fork-customizations">Fork customizations</a> ·
   <a href="#install"><b>Install</b></a> ·
   <a href="#a-city-with-a-clock">The city</a> ·
   <a href="#people-with-lives-of-their-own">The people</a> ·
@@ -182,10 +183,57 @@ are cards, you are a persona, the world's lore is a lorebook, and **a save is a 
 <p align="center"><sub>Beyond Tokyo: <b>Porto Alto</b>, a coastal state with five cities, and <b>The Shared House</b>
 for Home mode (one house, the characters you choose, no work or bills).</sub></p>
 
+## Fork customizations
+
+This fork builds on [rorikke’s Mundi](https://github.com/rorikke/Mundi). Click a character’s sprite to
+choose an outfit, show an event or start an interaction. These controls work in Mundi without
+[VN NPC Sprites](https://github.com/willdel/sillytavern-vn-npc-sprites). If you keep that extension
+enabled, its **Scene** menu remains available in regular SillyTavern chats and stays hidden inside Mundi.
+
+### Outfits and animated sprites
+
+- **Choose an outfit** to keep it across locations and reloads for that character in this save.
+  **Usual clothes** locks in the base sprites. **Automatic** hands control back to Mundi.
+- **Add a folder** under **Library → Characters → select a card → Expressions**. Mundi also checks
+  common folder names, including `swimwear`, `sportswear`, `towel`, `uniform` and `nude`.
+  The `nude` option requires adult content. Finding a folder makes it available in the picker.
+  Automatic changes still depend on the world’s dress rules and the story.
+- **Animate a sprite** by placing a matching WebM beside its image, such as `happy.webp` and
+  `happy.webm`. This also works inside outfit folders.
+
+### Events and interactions
+
+Open **Events** to show media without sending a message. Open **Interactions** to preview a message
+and use **Send + Show** to send it and display the matching media. Both menus let you choose **Left**
+or **Right**. Drag a popup by its title to save its position, or double-click the title to reset that side.
+
+- **Add or edit an event.** Choose **Add event**, or select an entry to reveal **Edit event**.
+  Events belong to the selected character. Upload an image or link an existing WebM or MP4.
+  For example, `wave` finds `event_wave.webp` in the character’s main expression folder and
+  prefers a matching video. Use `wave.webm` for a standalone `event_wave.webm`.
+- **Add or edit an interaction.** Choose **Add interaction**, or select an entry and choose
+  **Edit interaction**. Templates are shared across characters. Use `{character}` in the message,
+  for example `I wave to {character}.` Saving the template does not send it.
+- **Use aliases and commands.** Under **Settings → Game**, add an alias such as `Liz = Elizabeth Bennet`.
+  Type `/vn-event character="Liz" image="wave" slot="left"` in Mundi’s message box to show the event.
+  AI replies can also trigger it with `<vn-event character="Liz" image="wave" slot="left">`.
+
+### Optional Ecchi events
+
+With adult content enabled, open **World → Ecchi events** to opt in for an adult cast in this save.
+Choose **New event** or **Use beach example**. Set the gender, outfit folders and locations, or
+choose **Anywhere**. Supply a matching media label, narration instructions and player responses.
+
+After a character replies, Mundi checks eligibility and rolls once per player turn. The default
+**Occasional** setting gives a 10% chance, with a two-hour in-game cooldown and a maximum of three
+events per day. You can adjust all three settings. If no matching media is available, the event is
+skipped. Otherwise the AI narrates the character’s reaction and Mundi opens the popup. Pick a response
+to put it in the message box for editing, or write your own.
+
 ## Install
 
 1. In SillyTavern, open **Extensions → Install extension**.
-2. Paste `https://github.com/rorikke/Mundi` and install.
+2. Paste `https://github.com/willdel/Mundi` and install.
 3. Reload SillyTavern (Ctrl+F5) and open Mundi from the **Extensions menu** (the magic wand by the chat box). A short
    tour with Stella starts the first time, and needs no AI.
 
