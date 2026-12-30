@@ -1,8 +1,8 @@
-import { available, blocked, interactions } from './interactionlib.js';
+import { available, blocked, quote, settle, interactions } from './interactionlib.js';
 export { interactions };
 import { settings, saveSettings, esc, notify, ROOT_ID, state, toast } from '../core/store.js';
 import { safeUrl, scriptText } from '../core/safe.js';
-import { baseSpriteFolder, characters, ctx, currentChatId, fetchSprites, uploadSprite } from '../st/bridge.js';
+import { baseSpriteFolder, characters, chat, ctx, currentChatId, fetchSprites, uploadSprite } from '../st/bridge.js';
 import { ACT, INPUT } from './reg.js';
 const legacy = () => ctx().extensionSettings?.vn_npc_sprites;
 function point(p) {
@@ -316,12 +316,12 @@ export function spriteOptions(who) {
         const expanded = open === c;
         const entries = actions.map((a, i) => ({ a, i })).filter(x => x.a.category === c);
         return button('group', c + (expanded ? ' ‹' : ' ›'), c, expanded) + (!expanded ? '' : '<div class="mu-ix-fan">' + entries.map(({ a, i }, k) => {
-            const reason = blocked(a), selected = !reason && a === m.choice;
+            const q = quote(a), reason = blocked(a, q), selected = !reason && a === m.choice;
             const offset = Math.round(14 * Math.sin(Math.PI * (k + 1) / (entries.length + 1)));
             return '<div style="--fan:' + offset + 'px;--delay:' + Math.min(k, 6) * 28 + 'ms">' +
-                (reason ? '<button disabled aria-disabled="true">' + esc(a.label) + '<small> · ' + esc(reason) + '</small></button>' : button('pick', a.label, String(i), selected)) +
+                (reason ? '<button disabled aria-disabled="true">' + esc(a.label) + '<small> · ' + esc(reason) + '</small></button>' : button('pick', a.label + (q?.details ? ' · ' + q.details : ''), String(i), selected)) +
                 (selected ? '<div class="mu-sprite-confirm"><small>' + esc(message(a.template, who)) + '</small>' +
-                    (a.image ? sides : '') + button('perform', sending ? 'Sending…' : a.image ? 'Send + Show' : 'Send') + '</div>' : '') + '</div>';
+                    (a.image ? sides : '') + button('perform', sending ? 'Sending…' : q ? 'Confirm & send' : a.image ? 'Send + Show' : 'Send') + '</div>' : '') + '</div>';
         }).join('') + '</div>');
     }).join('');
 }
@@ -492,6 +492,46 @@ ACT['spr-perform'] = async () => {
     sending = true;
     notify();
     try {
+        if (a.terms) {
+            const before = quote(a);
+            if (!before)
+                return;
+            const start = chat().length;
+            const { notTalk } = await import('../sim/chattime.js');
+            if (m.chat !== currentChatId() || menu !== m)
+                return;
+            const release = notTalk(text);
+            let result;
+            try {
+                result = await ctx().executeSlashCommandsWithOptions('/send ' + text, { handleParserErrors: false, handleExecutionErrors: false });
+            }
+            finally {
+                release();
+            }
+            if (result?.isAborted || result?.isError || m.chat !== currentChatId() ||
+                !chat().slice(start).some(line => line.is_user && !line.is_system)) {
+                toast('Message not confirmed. No interaction effects applied.', 'warn');
+                return;
+            }
+            if (!available(m.who).includes(a) || !settle(a, before)) {
+                toast('Conditions changed. Message sent without interaction effects.', 'warn');
+                return;
+            }
+            m.choice = undefined;
+            try {
+                const { refreshPrompt } = await import('../sim/prompt.js');
+                refreshPrompt();
+                if (a.image)
+                    void show(m.who, a.image, slot).catch(() => toast('Media unavailable.', 'warn'));
+                await ctx().executeSlashCommandsWithOptions('/trigger', { handleParserErrors: false, handleExecutionErrors: false });
+            }
+            catch {
+                toast('Interaction applied. Could not generate the reply.', 'warn');
+            }
+            if (m.chat === currentChatId())
+                await (await import('../sim/game.js')).syncScene();
+            return;
+        }
         await Promise.all([a.image ? show(m.who, a.image, slot) : undefined, ctx().executeSlashCommandsWithOptions('/send ' + text + ' | /trigger', { handleParserErrors: true, handleExecutionErrors: true })]);
     }
     catch {

@@ -37,7 +37,15 @@ let pending = 0;
 const done: string[] = [];
 const norm = (t: string) => t.replace(/\s+/g, ' ').trim();
 /** The next line you send with this text has already spent its time: it adds no minutes. */
-export function notTalk(text: string) { done.push(norm(text)); if (done.length > 5) done.shift(); }
+export function notTalk(text: string) {
+    const key = norm(text);
+    done.push(key);
+    if (done.length > 5) done.shift();
+    return () => {
+        const i = done.lastIndexOf(key);
+        if (i >= 0) done.splice(i, 1);
+    };
+}
 
 /** A line you sent (SillyTavern's MESSAGE_SENT): its minutes wait for the reply to end. Returns them (0: none). */
 export function chatSent(g: Save, m: any): number {

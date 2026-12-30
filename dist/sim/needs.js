@@ -258,13 +258,17 @@ export const canDo = (g, w, a) => !whyNot(g, w, a);
 export const billsOf = (w, kind) => Object.values(w.homes.kinds[kind]?.bills ?? {}).reduce((a, b) => a + b, 0);
 export function canAfford(g, a) { return g.player.money >= a.cost; }
 export function applyAction(g, w, a) {
+    applyActionBase(g, w, a);
+    for (const f of onAction)
+        f(g, w, a);
+}
+// Shared accounting and stat changes, without triggering activity-specific callbacks.
+export function applyActionBase(g, w, a) {
     g.player.money -= a.cost;
     if (a.cost)
         book(g, a.name, -a.cost);
     for (const [id, v] of Object.entries(a.effects))
         addStatus(g, w, id, v > 0 ? restGain(g, w, a, id, v) : v);
-    for (const f of onAction)
-        f(g, w, a);
 }
 /** What effects (life goals' perks, boosts) add to what an action gives back: food (its hunger and thirst), a bath (an
  *  action tagged `bath`: all it gives); aimed at `food` or `bath`, the action, or its tags. An effect aimed at the action

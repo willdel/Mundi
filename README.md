@@ -230,6 +230,13 @@ or **Right**. Drag a popup by its title to save its position, or double-click th
   Choose any of several entries within a list. Each separate filter must match. For example,
   select Dancer and check **Only on duty at their workplace** to hide the interaction off shift.
   Money and energy minimums grey out the option without spending either resource.
+- **Cost, time and player stats** lets you enter a price, game minutes and signed stat changes,
+  or link a Thing to Do instead. Linked interactions require the action to be available here
+  and use its current price, time and base stat effects. They skip rolls, separate scenes,
+  special rewards and action-specific callbacks. Outings and private or risk actions are excluded.
+  **Confirm & send** applies the transaction once the player message is posted, before the AI
+  replies. A missing popup or failed reply does not refund it. Leave everything at zero for
+  ordinary chat timing. Player stat caps, bonuses and time-based decay still apply.
 - **Up** and **Down** reorder entries within their category in the selected library. Clear
   search to see these controls. Global entries appear before entries from this save.
 - **Export JSON** saves the selected library without media. **Import JSON** merges into the

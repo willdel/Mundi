@@ -9,6 +9,99 @@ import { isHome } from '../sim/places.js';
 import { gendersOf, genderOf } from '../sim/gender.js';
 import { isMinor } from '../sim/family.js';
 import { YOU } from '../sim/rel.js';
+import { SAVE } from '../core/store.js';
+import { activeStatuses } from '../core/world.js';
+import { actionsHere, applyActionBase, money, tooTired } from '../sim/needs.js';
+import { advance } from '../sim/time.js';
+function validateTerms(t) {
+    if (!t || typeof t !== 'object' || Array.isArray(t))
+        throw Error('Invalid interaction effects.');
+    if (t.link !== undefined) {
+        if (typeof t.link !== 'string' || !t.link.trim())
+            throw Error('Choose a Thing to Do.');
+        return { link: t.link };
+    }
+    const { cost = 0, minutes = 0, effects = {} } = t;
+    if (!Number.isSafeInteger(cost) || cost < 0)
+        throw Error('Enter a nonnegative whole price.');
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440)
+        throw Error('Duration must be 0–1440 minutes.');
+    if (!effects || typeof effects !== 'object' || Array.isArray(effects))
+        throw Error('Invalid effects.');
+    const entries = Object.entries(effects).filter(([, v]) => v !== 0);
+    if (entries.some(([k, v]) => !k || k in Object.prototype || !Number.isFinite(v)))
+        throw Error('Invalid stat change.');
+    return cost || minutes || entries.length ? { cost, minutes, effects: Object.fromEntries(entries) } : undefined;
+}
+function summary(g, w, a) {
+    const stats = activeStatuses(w, g);
+    return [a.cost ? money(w, a.cost) : '', a.minutes ? a.minutes + ' min' : '',
+        ...Object.entries(a.effects ?? {}).filter(([, v]) => v).map(([id, v]) => (v > 0 ? '+' : '') + v + ' ' + (stats.find(s => s.id === id)?.name ?? id))].filter(Boolean).join(' · ');
+}
+export function quote(x) {
+    const g = game(), w = g && getWorld(g.world), t = x.terms;
+    if (!t || !g || !w)
+        return;
+    const a = t.link ? actionsHere(g, w).find(a => a.id === t.link && !a.outing && !a.private && !a.risk) :
+        { id: 'interaction', label: x.label, name: x.label, cost: t.cost ?? 0, minutes: t.minutes ?? 0, effects: t.effects ?? {} };
+    if (!a)
+        return;
+    return { g, w, a, details: summary(g, w, a) };
+}
+export function settle(x, before) {
+    const q = quote(x);
+    if (!q || !before || before.g !== q.g || before.details !== q.details || blocked(x, q))
+        return false;
+    const { g, w, a } = q;
+    applyActionBase(g, w, a);
+    if (a.minutes > 0)
+        advance(g, w, a.minutes).forEach(m => toast(m, 'warn'));
+    saveGame();
+    toast([x.label, q.details].filter(Boolean).join(' · '), 'info');
+    return true;
+}
+function termsEditor(g, t) {
+    const w = getWorld(g.world);
+    if (!w)
+        return '';
+    const choices = w.actions.filter(a => !a.outing && !a.private && !a.risk && (!a.adult || adultOn(g))).sort((a, b) => a.label.localeCompare(b.label));
+    const linked = choices.find(a => a.id === t.link);
+    const number = (k, label, n, id = '') => `<label>${esc(label)}<input data-input="ix-number" type="number" ${id ? 'step="any"' : 'min="0" step="1"'} data-k="${k}" data-id="${esc(id)}" data-focus="ix-${k}-${esc(id)}" value="${n}"></label>`;
+    const stats = new Map(activeStatuses(w, g).map(s => [s.id, s.name]));
+    for (const id of Object.keys(t.effects ?? {}))
+        if (!stats.has(id))
+            stats.set(id, id + ' (inactive)');
+    return `<fieldset><legend>Cost, time and player stats</legend>
+    <label>Use settings from<select data-input="ix-link"><option value="">Custom interaction</option>
+    ${t.link && !linked ? `<option selected value="${esc(t.link)}">Unavailable · ${esc(t.link)}</option>` : ''}
+    ${choices.map(a => `<option value="${esc(a.id)}" ${a === linked ? 'selected' : ''}>${esc(a.label)} (${esc(a.id)})</option>`).join('')}</select></label>
+    ${t.link ? `<p>${linked ? 'Base values · ' + esc(summary(g, w, linked) || 'No cost or changes') : 'Choose another action.'}</p>
+    <small>Requires the action to be available here. Uses its local price, duration and base effects only. No rolls, rewards or separate activity.</small>` :
+        `<div class="mu-row">${number('cost', 'Price', t.cost ?? 0)}${number('minutes', 'Game minutes', t.minutes ?? 0)}</div>
+    <small>Positive values increase a stat. Negative values decrease it.</small>
+    <div class="mu-row">${[...stats].map(([id, name]) => number('effects', name, t.effects?.[id] ?? 0, id)).join('')}</div>`}
+    <small>Applied when the player message is sent. The AI reply does not determine payment.</small></fieldset>`;
+}
+INPUT['ix-link'] = el => {
+    if (!draft)
+        return;
+    const t = draft.item.terms ??= {};
+    if (el.value)
+        t.link = el.value;
+    else
+        delete t.link;
+    notify();
+};
+INPUT['ix-number'] = el => {
+    if (!draft)
+        return;
+    const t = draft.item.terms ??= {}, k = el.dataset.k, id = el.dataset.id;
+    const n = el.validity?.badInput ? NaN : Number(el.value);
+    if (k === 'effects' && id && !(id in Object.prototype))
+        (t.effects ??= {})[id] = n;
+    if (k === 'cost' || k === 'minutes')
+        t[k] = n;
+};
 const defaults = 'Hug | hug | I hug {character}.\nKiss | kiss | I kiss {character}.\nDance | dance | I invite {character} to dance with me.';
 const legacy = () => ctx().extensionSettings?.vn_npc_sprites;
 const sets = ['jobs', 'places', 'rooms', 'people', 'genders', 'outfits'];
@@ -79,8 +172,21 @@ export function relevant(g, who, r) {
     }
     return true;
 }
-export function blocked(x) {
+export function blocked(x, q = quote(x)) {
     const g = game(), r = x.rules;
+    if (x.terms) {
+        if (SAVE.readOnly || !q)
+            return 'Action unavailable here';
+        const { g, w, a } = q;
+        if (g.player.money < a.cost)
+            return 'Requires ' + money(w, a.cost);
+        const active = activeStatuses(w, g);
+        if (!x.terms.link && Object.keys(a.effects).some(id => !active.some(s => s.id === id)))
+            return 'Stat unavailable in this world';
+        const tired = tooTired(g, w, Object.fromEntries(Object.entries(a.effects).map(([id, v]) => [id, -v])), x.label);
+        if (tired)
+            return tired;
+    }
     if (r?.money && (g?.player.money ?? 0) < r.money)
         return 'Requires ' + r.money + ' money';
     if (r?.energy && (g?.player.stats.energy ?? 0) < r.energy)
@@ -193,7 +299,8 @@ function clean(x) {
     if (/[\\/:*?"<>|]/.test(image) || image === '.' || image === '..')
         throw Error('Use an event label or filename without a path.');
     const rules = x.rules === undefined ? {} : validateRules(x.rules);
-    return { label, category, template, image, enabled: x.enabled, ...(Object.keys(rules).length ? { rules } : {}) };
+    const terms = x.terms === undefined ? undefined : validateTerms(x.terms);
+    return { label, category, template, image, enabled: x.enabled, ...(terms ? { terms } : {}), ...(Object.keys(rules).length ? { rules } : {}) };
 }
 export function mergeLibrary(current, text) {
     const data = JSON.parse(text);
@@ -241,6 +348,7 @@ export function interactionTab(g) {
         <small>Use {character} for the selected character’s name. The player reviews the message before sending.</small>
         ${field('image', 'Event label or video filename (optional)')}
         <small>Use hug for event_hug.webp, or hug.webm for a video. Leave empty to send only the message.</small>
+        ${termsEditor(g, x.terms ?? {})}
         ${requirements(g, x.rules ?? {})}
         <label class="mu-check"><input type="checkbox" data-input="ix-enabled" ${x.enabled ? 'checked' : ''}>Enabled</label>
         <div class="mu-row">${btn('save', 'Save')}${btn('cancel', 'Cancel')}${draft.original ? btn('delete', 'Delete') : ''}</div></section>`;
@@ -252,7 +360,7 @@ export function interactionTab(g) {
     <div class="mu-row">${btn('edit', '+ New interaction')}${btn('export', 'Export JSON')}${btn('import', 'Import JSON')}</div>
     <small>${search ? "Clear search to reorder." : "Use Up and Down to reorder within a category. Global entries appear before save entries."}</small>
     <input data-input="ix-search" data-focus="ix-search" placeholder="Search names and categories" value="${esc(search)}">
-    ${[...new Set(filtered.map(({ x }) => x.category))].sort().map(c => `<h4>${esc(c)}</h4>` + filtered.filter(({ x }) => x.category === c).map(({ x, i }) => `<div class="mu-row"><b>${esc(x.label)}</b><small>${x.enabled ? '' : 'Paused · '}${esc(x.image || 'Message only')}</small>${x.rules ? ' · Conditional' : ''}${!search && neighbor(items, i, -1) >= 0 ? btn('up', '↑ Up', i) : ''}${!search && neighbor(items, i, 1) >= 0 ? btn('down', '↓ Down', i) : ''}${btn('edit', 'Edit', i)}</div>`).join('')).join('') || '<p>No matching interactions.</p>'}</section>`;
+    ${[...new Set(filtered.map(({ x }) => x.category))].sort().map(c => `<h4>${esc(c)}</h4>` + filtered.filter(({ x }) => x.category === c).map(({ x, i }) => `<div class="mu-row"><b>${esc(x.label)}</b><small>${x.enabled ? '' : 'Paused · '}${esc(x.image || 'Message only')}</small> ${x.terms?.link ? ' · Linked' : x.terms ? ' · Effects' : ''}${x.rules ? ' · Conditional' : ''}${!search && neighbor(items, i, -1) >= 0 ? btn('up', '↑ Up', i) : ''}${!search && neighbor(items, i, 1) >= 0 ? btn('down', '↓ Down', i) : ''}${btn('edit', 'Edit', i)}</div>`).join('')).join('') || '<p>No matching interactions.</p>'}</section>`;
 }
 INPUT['ix-search'] = el => { search = el.value; notify(); };
 INPUT['ix-enabled'] = el => { if (draft)
