@@ -65,7 +65,44 @@ export function queueEncounter(id) {
     };
     setTimeout(() => run(120), 650);
 }
-// Only movement handlers call this. Rendering, loading a save and changing tabs never roll.
+// A snapshot belongs to one uninterrupted visit. The first observation only establishes occupancy.
+let visit;
+export function resetVisit() {
+    visit = undefined;
+    cancelEncounter();
+}
+export async function observeArrivals(random = Math.random) {
+    const g = game(), w = g && getWorld(g.world);
+    if (!g || !w || !state.open || state.view !== 'scene' || !adultOn(g) || SAVE.readOnly) {
+        visit = undefined;
+        return;
+    }
+    const c = cfg(g).encounters;
+    const room = c?.enabled && c.rules.some(r => r.enabled && r.trigger === 'arrival') && currentRoom(g, w);
+    if (!room) {
+        visit = undefined;
+        return;
+    }
+    const loc = g.player.loc, chatId = currentChatId();
+    const prior = visit;
+    const same = prior && prior.save === g && prior.chat === chatId && prior.loc === loc && prior.room === room.id;
+    const present = new Set(sceneHere(g, w).map(r => r.avatar));
+    if (same && state.generating && !pending)
+        return;
+    visit = { save: g, chat: chatId, loc, room: room.id, present };
+    if (!same || pending)
+        return;
+    const arrivals = [...present].filter(a => !prior.present.has(a) && !!g.cast[a] && !isWith(g, a));
+    if (!arrivals.some(a => matches(g, w, a).some(r => r.trigger === 'arrival')))
+        return;
+    try {
+        await attempt(null, ++revision, random, arrivals);
+    }
+    catch (e) {
+        console.warn('[Mundi] character arrival skipped', e);
+    }
+}
+// Player movement handlers only.
 export async function queueRoomEntry(g, synced, random = Math.random) {
     if (game() !== g)
         return;
@@ -87,7 +124,7 @@ export async function queueRoomEntry(g, synced, random = Math.random) {
         console.warn('[Mundi] room encounter skipped', e);
     }
 }
-export async function attempt(id, rev = revision, random = Math.random) {
+export async function attempt(id, rev = revision, random = Math.random, arrivals) {
     const g = game(), w = g && getWorld(g.world);
     if (!g || !w || pending)
         return;
@@ -113,9 +150,9 @@ export async function attempt(id, rev = revision, random = Math.random) {
         (entry || (length === id + 1 && chat()[id] === m && m.mes === original)) && cfg(g).encounters === c;
     if (!c || !valid() || (entry && !currentRoom(g, w)))
         return;
-    const candidates = entry ? sceneHere(g, w).map(r => r.avatar) : [speaker];
+    const candidates = arrivals ?? (entry ? sceneHere(g, w).map(r => r.avatar) : [speaker]);
     const rulesFor = (a) => !g.cast[a] || (entry && isWith(g, a)) ? [] :
-        matches(g, w, a).filter(r => r.trigger === 'both' || (r.trigger ?? 'conversation') === (entry ? 'entry' : 'conversation'));
+        matches(g, w, a).filter(r => arrivals ? r.trigger === 'arrival' : r.trigger === 'both' || (r.trigger ?? 'conversation') === (entry ? 'entry' : 'conversation'));
     const pool = candidates.flatMap(a => rulesFor(a).map(rule => ({ a, rule })));
     if (!pool.length)
         return;
@@ -136,7 +173,7 @@ export async function attempt(id, rev = revision, random = Math.random) {
         const name = g.cast[a].name, player = me();
         const fill = (s) => s.replaceAll('{character}', () => name).replaceAll('{{user}}', () => player);
         const personality = String(charOf(a)?.personality ?? '').slice(0, 700);
-        const recent = entry ? 'The player just entered this room. The character was already here. No conversation has started.' : chat().slice(Math.max(0, id - 3), id + 1).map(x => String(x.name) + ': ' + String(x.mes).slice(-500)).join('\n');
+        const recent = arrivals ? 'The player was already in this room. ' + name + ' just walked in. Do not reverse their roles.' : entry ? 'The player just entered this room. The character was already here. No conversation has started.' : chat().slice(Math.max(0, id - 3), id + 1).map(x => String(x.name) + ': ' + String(x.mes).slice(-500)).join('\n');
         const prompt = `Location: ${placeOf(g, w, loc)?.name ?? loc}${room ? ', ' + room.name : ''}. Character: ${name}. Outfit: ${clothes(g, w, a) || 'usual clothes'}. Player: ${player}.
 Character personality: ${personality}
 Scene context:

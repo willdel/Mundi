@@ -182,4 +182,58 @@ changed();
 await queueRoomEntry(g);
 assert.equal(sent,3);
 cancelEncounter();
+// Reverse entry: the player stays in the bathroom while a resident moves.
+const { observeArrivals, resetVisit } = await D('ui/encounters');
+ACT['ec-edit']({ dataset: { walkin:'1' } });
+assert.match(encounterEditor(g,w), /value="arrival" selected/);
+ACT['ec-save']();
+const walkIn = c.rules.at(-1);
+assert.equal(walkIn.trigger,'arrival');
+assert.equal(walkIn.media,'shower_walkin');
+assert.deepEqual(walkIn.homeRooms,['bath']);
+let there = true;
+roomRules.unshift((_g,_w,r) => r.avatar === a && there ? 'bath' : 'living');
+const observe = async (present) => { there = present; changed(); await observeArrivals(()=>0); };
+let hasMedia = false;
+globalThis.fetch = async (_,opts) => opts?.method === 'HEAD' ? {ok:false} :
+    {ok:true,json:async()=>hasMedia ? [{label:'event_shower_walkin',path:'/walkin.webp'}] : []};
+ctx.generateRaw = async ({prompt}) => {
+    assert.ok(prompt.includes(person.name + ' just walked in'));
+    assert.match(prompt,/already showering/);
+    return 'The visitor apologizes.';
+};
+await observe(true);
+await observe(false);
+await observe(true); // missing media
+assert.equal(sent,3);
+hasMedia = true;
+await observe(true); // redraw
+resetVisit();
+await observe(true); // initial occupancy
+assert.equal(sent,3);
+await observe(false);
+await observe(true);
+assert.equal(sent,4);
+assert.match(choicesHtml(), /Unexpected visitor/);
+cancelEncounter();
+await observe(true);
+assert.equal(sent,4);
+await observe(false);
+enterRoom(g,w,'living');
+await observe(false);
+enterRoom(g,w,'bath');
+await observe(true); // player moved, not an NPC arrival
+assert.equal(sent,4);
+await observe(false);
+state.generating = true;
+await observe(true);
+assert.equal(sent,4);
+state.generating = false;
+await observe(true);
+assert.equal(sent,5);
+cancelEncounter();
+await observe(false);
+prefs.adult = false;
+await observe(true);
+assert.equal(sent,5);
 console.log('Encounter filters, media, narration, responses and pacing passed');

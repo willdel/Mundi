@@ -234,6 +234,11 @@ of the destination room, excluding companions following you. Opening a menu or l
 does not count as entering. **Use shower example** sets up a bathroom rule with the media label
 `shower_surprise`. The shower is part of the narration. Mundi checks occupancy, not an NPC shower schedule.
 
+Choose **Character enters** for the reverse situation. Mundi checks only newcomers while you stay
+in the same room. The arriving character supplies the gender, outfit and matching media. Choose
+**Use walk-in example** for a bathroom rule using `event_shower_walkin.webp` in their sprite folder.
+The example assumes the player is showering. It does not require an active shower action.
+
 The default
 **Occasional** setting gives a 10% chance, with a two-hour in-game cooldown and a maximum of three
 events per day. You can adjust all three settings. If no matching media is available, the event is

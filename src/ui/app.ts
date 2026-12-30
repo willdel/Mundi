@@ -1,4 +1,4 @@
-import { cancelEncounter, choicesHtml } from './encounters.js';
+import { resetVisit, observeArrivals, choicesHtml } from './encounters.js';
 import { clearSpriteEvents } from './spriteevents.js';
 import { drawThumbs } from './thumbs.js';
 import { htmlText } from '../core/safe.js';
@@ -164,8 +164,11 @@ export function render() {
     syncNative(main);
     drawThumbs(main);
     if (state.view === 'map') applyMapView();
-    if (state.view === 'scene' || state.view === 'chat') afterScene(main);
-    else { clearSpriteEvents(); cancelEncounter(); }
+    if (state.view === 'scene' || state.view === 'chat') {
+        afterScene(main);
+        void observeArrivals();
+    }
+    else { clearSpriteEvents(); resetVisit(); }
 }
 
 // The clock and HUD text, every game minute, without redrawing the screen.
@@ -202,7 +205,7 @@ export function openApp() {
 }
 
 export function closeApp() {
-    cancelEncounter();
+    resetVisit();
     clearSpriteEvents();
     const r = root();
     state.open = false;
