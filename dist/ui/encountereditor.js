@@ -29,7 +29,7 @@ export function encounterEditor(g, w) {
         <label>Daily maximum<input type="number" min="1" max="100" data-input="ec-limit" value="${c.limit}"></label></div>
         <div class="mu-row"><button class="mu-primary" data-act="ec-edit">+ New event</button><button data-act="ec-edit" data-beach="1">Use beach example</button></div>
         ${c.rules.map((r, i) => `<div class="mu-row"><button data-act="ec-edit" data-i="${i}">Edit · ${esc(r.name)}</button>
-        <small>${r.enabled ? '' : 'Paused · '}${esc(r.media)} · ${r.places.length ? r.places.length + ' locations' : 'Anywhere'}</small></div>`).join('')}</section>`;
+        <small>${r.enabled ? '' : 'Paused · '}${esc(r.media)} · ${r.allHomes ? 'All houses and apartments' + (r.places.length ? ' + ' + r.places.length : '') : r.places.length ? r.places.length + ' locations' : 'Anywhere'}</small></div>`).join('')}</section>`;
     const r = draft.rule;
     const places = new Map(w.places.map(p => [p.id, p.name]));
     if (!places.has(g.player.loc))
@@ -42,6 +42,7 @@ export function encounterEditor(g, w) {
         <label>Popup<select data-input="ec-field" data-k="side">${option('left', 'Left', r.side === 'left')}${option('right', 'Right', r.side === 'right')}</select></label></div>
         ${field('outfits', 'Outfit folders · comma separated')}<small>Blank matches any outfit. Use default for usual clothes.</small>
         ${check('anywhere', 'Anywhere', draft.anywhere)}
+        ${draft.anywhere ? '' : check('homes', 'All houses and apartments', !!r.allHomes)}
         ${draft.anywhere ? '' : `<div class="mu-ec-places" data-keep="ec-places">${[...places].map(([id, n]) => `<label><input type="checkbox" data-input="ec-place" value="${esc(id)}" ${r.places.includes(id) ? 'checked' : ''}> ${esc(n)}</label>`).join('')}</div>`}
         <label>What happens<textarea rows="4" data-focus="ec-prompt" data-input="ec-field" data-k="prompt">${esc(r.prompt)}</textarea></label>
         <label>Player responses · one per line<textarea rows="4" data-focus="ec-choices" data-input="ec-field" data-k="choices">${esc(r.choices)}</textarea></label>
@@ -72,7 +73,7 @@ ACT['ec-edit'] = el => {
         return;
     const index = Number(el.dataset.i ?? -1);
     const rule = index >= 0 ? structuredClone(c.rules[index]) : el.dataset.beach ? beach(w) : blank();
-    draft = { g, index, rule, anywhere: !el.dataset.beach && !rule.places.length };
+    draft = { g, index, rule, anywhere: !el.dataset.beach && !rule.allHomes && !rule.places.length };
     notify();
 };
 INPUT['ec-field'] = el => {
@@ -88,6 +89,8 @@ INPUT['ec-anywhere'] = el => { if (draft) {
     draft.anywhere = el.checked;
     notify();
 } };
+INPUT['ec-homes'] = el => { if (draft)
+    draft.rule.allHomes = el.checked; };
 INPUT['ec-place'] = el => {
     if (!draft)
         return;
@@ -115,10 +118,12 @@ ACT['ec-save'] = () => {
     const r = draft.rule;
     if (!r.name.trim() || !r.media.trim() || !r.prompt.trim() || !r.choices.trim())
         return toast('Enter a name, media, narration and at least one response.', 'warn');
-    if (!draft.anywhere && !r.places.length)
+    if (!draft.anywhere && !r.allHomes && !r.places.length)
         return toast('Choose a location or select Anywhere.', 'warn');
-    if (draft.anywhere)
+    if (draft.anywhere) {
         r.places = [];
+        delete r.allHomes;
+    }
     r.media = r.media.trim();
     c.rules[draft.index < 0 ? c.rules.length : draft.index] = r;
     draft = undefined;

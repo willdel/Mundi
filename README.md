@@ -222,7 +222,9 @@ or **Right**. Drag a popup by its title to save its position, or double-click th
 
 With adult content enabled, open **World → Ecchi events** to opt in for an adult cast in this save.
 Choose **New event** or **Use beach example**. Set the gender, outfit folders and locations, or
-choose **Anywhere**. Supply a matching media label, narration instructions and player responses.
+choose **Anywhere**. To cover every residence, uncheck **Anywhere** and select **All houses and apartments**.
+This includes your homes, NPC homes and Home mode rooms. You can also select additional locations.
+Supply a matching media label, narration instructions and player responses.
 
 After a character replies, Mundi checks eligibility and rolls once per player turn. The default
 **Occasional** setting gives a 10% chance, with a two-hour in-game cooldown and a maximum of three
