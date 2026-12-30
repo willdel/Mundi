@@ -223,7 +223,9 @@ or **Right**. Drag a popup by its title to save its position, or double-click th
 With adult content enabled, open **World → Ecchi events** to opt in for an adult cast in this save.
 Choose **New event** or **Use beach example**. Set the gender, outfit folders and locations, or
 choose **Anywhere**. To cover every residence, uncheck **Anywhere** and select **All houses and apartments**.
-This includes your homes, NPC homes and Home mode rooms. You can also select additional locations.
+Under **Rooms in any home**, choose **Bathroom / shower room** to match bathrooms across residences,
+or select multiple room types. Leave all room types unchecked to allow the whole home. Homes without
+identifiable rooms skip room-specific events. Additional public locations still match independently.
 Supply a matching media label, narration instructions and player responses.
 
 After a character replies, Mundi checks eligibility and rolls once per player turn. The default

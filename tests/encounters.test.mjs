@@ -14,7 +14,7 @@ const { relOf } = await D('sim/rel');
 const { ACT, INPUT } = await D('ui/reg');
 const { encounterEditor } = await D('ui/encountereditor');
 const { attempt, choicesHtml } = await D('ui/encounters');
-const { defaults, ready, record, matches, eligible } = await D('sim/encounters');
+const { defaults, ready, record, matches, eligible, roomType, currentRoom } = await D('sim/encounters');
 const g = game(), w = W.getWorld(g.world), a = 'ex0.png', person = g.cast[a];
 const prefs = cfg(g);
 state.open = true; state.view = 'scene';
@@ -43,14 +43,35 @@ assert.ok(allows('kitchen',true));
 assert.ok(!allows('cafe'));
 editFirst();
 assert.match(encounterEditor(g,w), /data-input="ec-homes" checked/);
+assert.match(encounterEditor(g,w), /Bathroom \/ shower room/);
+INPUT['ec-room']({ value:'bath', checked:true });
+ACT['ec-save']();
+const homeRule = JSON.parse(JSON.stringify(c.rules[0]));
+for (const loc of ['home:player','home:second','home:ex0.png']) {
+    assert.ok(eligible(homeRule,'woman','bikini',loc,false,'bath'));
+    assert.ok(!eligible(homeRule,'woman','bikini',loc,false,'kitchen'));
+    assert.ok(!eligible(homeRule,'woman','bikini',loc));
+}
+assert.equal(roomType({id:'private', name:'Custom', tags:['bath']}),'bath');
+const house = world(ext,'house');
+const bathrooms = house.places.filter(p => p.id.startsWith('bathroom'));
+assert.equal(bathrooms.length,7);
+for (const p of bathrooms) {
+    const room = currentRoom({...g,player:{...g.player,loc:p.id},cfg:{rooms:[p.id]}},house);
+    assert.ok(eligible(homeRule,'woman','bikini',p.id,true,roomType(room)));
+}
+assert.ok(!eligible(homeRule,'woman','bikini','public_bath',false,'bath'));
+editFirst();
+assert.match(encounterEditor(g,w), /value="bath" checked/);
+INPUT['ec-room']({ value:'kitchen', checked:true });
 INPUT['ec-place']({ value:'cafe',checked:true });
 ACT['ec-save']();
-assert.ok(allows('cafe') && allows('home:player') && !allows('bay'));
+assert.ok(allows('cafe') && eligible(c.rules[0],'woman','bikini','home:player',false,'kitchen') && !allows('bay'));
 editFirst();
 INPUT['ec-anywhere']({ checked:true });
 ACT['ec-save']();
 const rule = c.rules[0];
-assert.ok(!rule.allHomes && allows('bay'));
+assert.ok(!rule.allHomes && !rule.homeRooms && allows('bay'));
 assert.equal(c.enabled, false);
 INPUT['ec-enable']({ checked: true });
 assert.equal(eligible(rule,'man','swimwear','bay'),false);

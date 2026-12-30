@@ -1,7 +1,7 @@
 import { adultOn, cfg, esc, game, notify, saveGame, toast, type EncounterRule, type Save } from '../core/store.js';
 import { getWorld, type WorldDef } from '../core/world.js';
 import { gendersOf } from '../sim/gender.js';
-import { defaults } from '../sim/encounters.js';
+import { defaults, roomOptions } from '../sim/encounters.js';
 import { ACT, INPUT } from './reg.js';
 
 let draft: { g: Save; index: number; rule: EncounterRule; anywhere: boolean } | undefined;
@@ -19,6 +19,7 @@ export function encounterEditor(g: Save, w: WorldDef) {
     if (!adultOn(g)) return '<p>Adult content is off.</p>';
     const c = cfg(g).encounters ?? defaults();
     if (draft?.g !== g) draft = undefined;
+    const rooms = roomOptions(g,w);
     if (!draft) return `<section class="mu-wc-sec mu-ec"><h3>Ecchi events</h3>
         <p>For this save only. After a character replies, Mundi checks the scene and their event media. The AI narrates the selected event.</p>
         ${check('enable', 'Enable for this adult cast (player and participants 18+)', c.enabled)}
@@ -27,7 +28,7 @@ export function encounterEditor(g: Save, w: WorldDef) {
         <label>Daily maximum<input type="number" min="1" max="100" data-input="ec-limit" value="${c.limit}"></label></div>
         <div class="mu-row"><button class="mu-primary" data-act="ec-edit">+ New event</button><button data-act="ec-edit" data-beach="1">Use beach example</button></div>
         ${c.rules.map((r,i) => `<div class="mu-row"><button data-act="ec-edit" data-i="${i}">Edit · ${esc(r.name)}</button>
-        <small>${r.enabled ? '' : 'Paused · '}${esc(r.media)} · ${r.allHomes ? 'All houses and apartments' + (r.places.length ? ' + ' + r.places.length : '') : r.places.length ? r.places.length + ' locations' : 'Anywhere'}</small></div>`).join('')}</section>`;
+        <small>${r.enabled ? '' : 'Paused · '}${esc(r.media)} · ${r.allHomes ? 'All houses and apartments' + (r.homeRooms?.length ? ' · ' + esc(r.homeRooms.map(k => rooms.get(k) ?? k).join(', ')) : '') + (r.places.length ? ' + ' + r.places.length : '') : r.places.length ? r.places.length + ' locations' : 'Anywhere'}</small></div>`).join('')}</section>`;
     const r = draft.rule;
     const places = new Map(w.places.map(p => [p.id,p.name]));
     if (!places.has(g.player.loc)) places.set(g.player.loc,'Current location');
@@ -40,6 +41,9 @@ export function encounterEditor(g: Save, w: WorldDef) {
         ${field('outfits','Outfit folders · comma separated')}<small>Blank matches any outfit. Use default for usual clothes.</small>
         ${check('anywhere','Anywhere',draft.anywhere)}
         ${draft.anywhere ? '' : check('homes','All houses and apartments',!!r.allHomes)}
+        ${!draft.anywhere && r.allHomes ? `<fieldset><legend>Rooms in any home</legend>
+        <small>Leave all unchecked for any room. A room filter requires a matching room. Additional public locations below still apply.</small>
+        <div class="mu-ec-places" data-keep="ec-rooms">${[...rooms].map(([id,n])=>`<label><input type="checkbox" data-input="ec-room" value="${esc(id)}" ${r.homeRooms?.includes(id)?'checked':''}> ${esc(n)}</label>`).join('')}</div></fieldset>` : ''}
         ${draft.anywhere ? '' : `<div class="mu-ec-places" data-keep="ec-places">${[...places].map(([id,n])=>`<label><input type="checkbox" data-input="ec-place" value="${esc(id)}" ${r.places.includes(id)?'checked':''}> ${esc(n)}</label>`).join('')}</div>`}
         <label>What happens<textarea rows="4" data-focus="ec-prompt" data-input="ec-field" data-k="prompt">${esc(r.prompt)}</textarea></label>
         <label>Player responses · one per line<textarea rows="4" data-focus="ec-choices" data-input="ec-field" data-k="choices">${esc(r.choices)}</textarea></label>
@@ -71,7 +75,13 @@ INPUT['ec-field'] = el => {
 };
 INPUT['ec-active'] = el => { if (draft) draft.rule.enabled = el.checked; };
 INPUT['ec-anywhere'] = el => { if (draft) { draft.anywhere = el.checked; notify(); } };
-INPUT['ec-homes'] = el => { if (draft) draft.rule.allHomes = el.checked; };
+INPUT['ec-homes'] = el => { if (draft) { draft.rule.allHomes = el.checked; notify(); } };
+INPUT['ec-room'] = el => {
+    if (!draft) return;
+    const types = new Set(draft.rule.homeRooms);
+    if (el.checked) types.add(el.value); else types.delete(el.value);
+    draft.rule.homeRooms = [...types];
+};
 INPUT['ec-place'] = el => {
     if (!draft) return;
     const ids = new Set(draft.rule.places);
@@ -91,6 +101,7 @@ ACT['ec-save'] = () => {
     if (!r.name.trim() || !r.media.trim() || !r.prompt.trim() || !r.choices.trim()) return toast('Enter a name, media, narration and at least one response.', 'warn');
     if (!draft.anywhere && !r.allHomes && !r.places.length) return toast('Choose a location or select Anywhere.', 'warn');
     if (draft.anywhere) { r.places = []; delete r.allHomes; }
+    if (!r.allHomes) delete r.homeRooms;
     r.media = r.media.trim();
     c.rules[draft.index < 0 ? c.rules.length : draft.index] = r;
     draft = undefined; saveGame(); notify();

@@ -143,7 +143,7 @@ export interface Save {
 // The open chat's save, or null when the open chat is not a Mundi game.
 // Per-save world settings (Globe → World → Advanced). Missing values mean the world's defaults.
 export interface EncounterRule {
-    name: string; media: string; gender: string; outfits: string; places: string[]; allHomes?: boolean;
+    name: string; media: string; gender: string; outfits: string; places: string[]; allHomes?: boolean; homeRooms?: string[];
     prompt: string; choices: string; side: 'left' | 'right'; enabled: boolean;
 }
 export interface EncounterConfig {
