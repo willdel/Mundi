@@ -1,3 +1,4 @@
+import { queueRoomEntry } from './encounters.js';
 // Owning a home, on the phone's Homes app: the home you own (its upkeep, what it would sell for, its rooms), your
 // second home, homes for sale, the Rooms view (the fixtures that fit a house of yours), and the questions a purchase or
 // a move out of a home you own asks first (sell it, keep it as your second home, or let it). The HUD's Rooms card walks
@@ -365,6 +366,7 @@ Object.assign(ACT, {
         const c = C();
         if (!c)
             return;
+        const before = roomNow(c.g, c.w)?.id;
         const door = roomDoor(c.g, c.w, el.dataset.room ?? ''); // (someone's bedroom: you knock first)
         const why = door.ok ? enterRoom(c.g, c.w, el.dataset.room ?? '') : door.text;
         if (why) {
@@ -374,7 +376,10 @@ Object.assign(ACT, {
         if (door.text)
             toast(door.text, 'info');
         saveGame();
-        void syncScene().then(notify);
+        const synced = syncScene();
+        if (before !== roomNow(c.g, c.w)?.id)
+            void queueRoomEntry(c.g, synced);
+        void synced.then(notify);
         notify();
     },
     'hu-rooms': (el) => { HU.rooms = el.dataset.k ?? ''; notify(); },

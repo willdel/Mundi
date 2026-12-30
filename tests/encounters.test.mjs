@@ -127,4 +127,59 @@ assert.equal(sent,1);
 assert.equal(c.count,1);
 g.player.loc = previous;
 assert.equal(choicesHtml(),'');
+// A real home with two nested rooms. No conversation exists on entry.
+const { queueRoomEntry, cancelEncounter } = await D('ui/encounters');
+const { roomRules, enterRoom, roomNow } = await D('sim/homerooms');
+const { changed } = await D('core/store');
+w.features ??= {};
+w.features.homerooms = true;
+w.homes.kinds[g.player.home.kind].rooms = [
+    { id:'living', name:'Lounge', tags:['living'] },
+    { id:'bath', name:'Upstairs bathroom', tags:['bath'] },
+];
+roomRules.unshift((_g,_w,r) => r.avatar === a ? 'bath' : 'living');
+changed();
+ctx.chat.length = 0;
+c.chance = 100;
+c.cooldown = 0;
+c.limit = 10;
+ACT['ec-edit']({ dataset: { shower:'1' } });
+assert.match(encounterEditor(g,w), /value="entry" selected/);
+ACT['ec-save']();
+const shower = c.rules.at(-1);
+assert.equal(shower.trigger,'entry');
+assert.deepEqual(shower.homeRooms,['bath']);
+assert.equal(enterRoom(g,w,'bath'),'');
+assert.equal(roomNow(g,w).id,'bath');
+changed();
+await queueRoomEntry(g);
+assert.equal(sent,1); // no matching image
+globalThis.fetch = async (_,opts) => opts?.method === 'HEAD' ? {ok:false} :
+    {ok:true,json:async()=>[{label:'event_shower_surprise',path:'/bath.webp'}]};
+ctx.generateRaw = async ({prompt}) => {
+    assert.match(prompt,/Upstairs bathroom/);
+    assert.match(prompt,/just entered/);
+    return 'Water stops running behind the curtain.';
+};
+await queueRoomEntry(g);
+assert.equal(sent,2);
+assert.match(choicesHtml(),/Occupied bathroom/);
+assert.ok(nodes.has('mu-event-right'));
+cancelEncounter();
+assert.equal(enterRoom(g,w,'living'),'');
+changed();
+await queueRoomEntry(g);
+assert.equal(sent,2);
+assert.equal(enterRoom(g,w,'bath'),'');
+changed();
+const delayed = queueRoomEntry(g);
+enterRoom(g,w,'living');
+await delayed;
+assert.equal(sent,2);
+shower.trigger = 'both';
+enterRoom(g,w,'bath');
+changed();
+await queueRoomEntry(g);
+assert.equal(sent,3);
+cancelEncounter();
 console.log('Encounter filters, media, narration, responses and pacing passed');

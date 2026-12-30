@@ -2,8 +2,9 @@ import { adultOn, cfg, esc, game, nowAbs, notify, saveGame, SAVE, state, toast }
 import { getWorld } from '../core/world.js';
 import { aiLangNote } from '../core/i18n.js';
 import { chat, charOf, currentChatId, me, narratorLine, quiet, speakerOf } from '../st/bridge.js';
-import { clothes, matches, record } from '../sim/encounters.js';
-import { roomNow } from '../sim/homerooms.js';
+import { clothes, currentRoom, matches, record } from '../sim/encounters.js';
+import { isWith } from '../sim/social.js';
+import { sceneHere, roomNow } from '../sim/homerooms.js';
 import { placeOf } from '../sim/places.js';
 import { dismissEncounter, encounterMedia, show } from './spriteevents.js';
 import { ACT } from './reg.js';
@@ -64,49 +65,81 @@ export function queueEncounter(id) {
     };
     setTimeout(() => run(120), 650);
 }
+// Only movement handlers call this. Rendering, loading a save and changing tabs never roll.
+export async function queueRoomEntry(g, synced, random = Math.random) {
+    if (game() !== g)
+        return;
+    cancelEncounter();
+    const w = getWorld(g.world), c = cfg(g).encounters;
+    if (!w || !state.open || !adultOn(g) || !c?.enabled || !c.rules.some(r => r.enabled && (r.trigger === 'entry' || r.trigger === 'both')))
+        return;
+    const dest = currentRoom(g, w);
+    if (!dest)
+        return;
+    const token = revision, loc = g.player.loc;
+    try {
+        await synced;
+        if (token !== revision || game() !== g || g.player.loc !== loc || currentRoom(g, w)?.id !== dest.id || state.generating)
+            return;
+        await attempt(null, token, random);
+    }
+    catch (e) {
+        console.warn('[Mundi] room encounter skipped', e);
+    }
+}
 export async function attempt(id, rev = revision, random = Math.random) {
-    const g = game(), w = g && getWorld(g.world), m = chat()[id], a = speakerOf(m);
-    if (!g || !w || !a || !g.cast[a] || !m?.mes?.trim() || pending || /<vn-event\b/i.test(m.mes))
+    const g = game(), w = g && getWorld(g.world);
+    if (!g || !w || pending)
         return;
+    const entry = id === null, m = entry ? null : chat()[id];
+    const speaker = speakerOf(m);
     let turn;
-    for (let i = id - 1; i >= 0; i--)
-        if (chat()[i].is_user && !chat()[i].is_system) {
-            turn = chat()[i];
-            break;
-        }
-    if (!turn || checked.has(turn))
-        return;
-    const c = cfg(g).encounters, loc = g.player.loc, chatId = currentChatId(), original = m.mes;
-    const room = roomNow(g, w);
+    if (!entry) {
+        if (!speaker || !g.cast[speaker] || !m?.mes?.trim() || /<vn-event\b/i.test(m.mes))
+            return;
+        for (let i = id - 1; i >= 0; i--)
+            if (chat()[i].is_user && !chat()[i].is_system) {
+                turn = chat()[i];
+                break;
+            }
+        if (!turn || checked.has(turn))
+            return;
+    }
+    const c = cfg(g).encounters, loc = g.player.loc, chatId = currentChatId(), original = m?.mes;
+    const room = roomNow(g, w), length = chat().length;
     const sameRoom = () => g.player.loc === loc && roomNow(g, w)?.id === room?.id;
     const valid = () => revision === rev && state.open && state.view === 'scene' && !SAVE.readOnly &&
-        game() === g && currentChatId() === chatId && sameRoom() && chat().length === id + 1 &&
-        chat()[id] === m && m.mes === original && cfg(g).encounters === c;
-    if (!c || !valid())
+        game() === g && currentChatId() === chatId && sameRoom() && chat().length === length &&
+        (entry || (length === id + 1 && chat()[id] === m && m.mes === original)) && cfg(g).encounters === c;
+    if (!c || !valid() || (entry && !currentRoom(g, w)))
         return;
-    const pool = matches(g, w, a);
+    const candidates = entry ? sceneHere(g, w).map(r => r.avatar) : [speaker];
+    const rulesFor = (a) => !g.cast[a] || (entry && isWith(g, a)) ? [] :
+        matches(g, w, a).filter(r => r.trigger === 'both' || (r.trigger ?? 'conversation') === (entry ? 'entry' : 'conversation'));
+    const pool = candidates.flatMap(a => rulesFor(a).map(rule => ({ a, rule })));
     if (!pool.length)
         return;
-    checked.add(turn);
+    if (turn)
+        checked.add(turn);
     if (random() * 100 >= c.chance)
         return;
     while (pool.length) {
-        const rule = pool.splice(Math.floor(random() * pool.length), 1)[0];
+        const { a, rule } = pool.splice(Math.floor(random() * pool.length), 1)[0];
         const media = await encounterMedia(a, rule.media);
         if (!valid())
             return;
         if (!media)
             continue;
-        const alive = () => valid() && matches(g, w, a).includes(rule);
+        const alive = () => valid() && rulesFor(a).includes(rule);
         if (!alive())
             return;
         const name = g.cast[a].name, player = me();
         const fill = (s) => s.replaceAll('{character}', () => name).replaceAll('{{user}}', () => player);
         const personality = String(charOf(a)?.personality ?? '').slice(0, 700);
-        const recent = chat().slice(Math.max(0, id - 3), id + 1).map(x => String(x.name) + ': ' + String(x.mes).slice(-500)).join('\n');
+        const recent = entry ? 'The player just entered this room. The character was already here. No conversation has started.' : chat().slice(Math.max(0, id - 3), id + 1).map(x => String(x.name) + ': ' + String(x.mes).slice(-500)).join('\n');
         const prompt = `Location: ${placeOf(g, w, loc)?.name ?? loc}${room ? ', ' + room.name : ''}. Character: ${name}. Outfit: ${clothes(g, w, a) || 'usual clothes'}. Player: ${player}.
 Character personality: ${personality}
-Recent dialogue:
+Scene context:
 ${recent}
 Event chosen by the game: ${fill(rule.prompt)}
 Describe the event and ${name}'s immediate reaction in 2–4 sentences. Stop before ${player} responds. ${aiLangNote()}`;

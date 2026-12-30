@@ -6,6 +6,13 @@ import { ACT, INPUT } from './reg.js';
 
 let draft: { g: Save; index: number; rule: EncounterRule; anywhere: boolean } | undefined;
 const blank = (): EncounterRule => ({ enabled: true, name: '', media: '', gender: '', outfits: '', places: [], side: 'right', prompt: '', choices: '' });
+const triggers = { conversation: 'Conversation', entry: 'Room entry', both: 'Both' };
+const shower = (): EncounterRule => ({
+    ...blank(), name: 'Occupied bathroom', media: 'shower_surprise', trigger: 'entry',
+    allHomes: true, homeRooms: ['bath'],
+    prompt: '{{user}} opens the bathroom door just as {character} is taking a shower behind the curtain. The running water stops. Show their surprised reaction and give the player a chance to respond.',
+    choices: 'I apologize and close the door.\nI step outside and offer to come back later.',
+});
 const beach = (w: WorldDef): EncounterRule => ({
     ...blank(), name: 'A wave catches the strap', gender: gendersOf(w).find(x => x.id === 'woman')?.id ?? '',
     media: 'beach_mishap', outfits: 'swimwear, swimsuit, bikini, swim',
@@ -21,19 +28,21 @@ export function encounterEditor(g: Save, w: WorldDef) {
     if (draft?.g !== g) draft = undefined;
     const rooms = roomOptions(g,w);
     if (!draft) return `<section class="mu-wc-sec mu-ec"><h3>Ecchi events</h3>
-        <p>For this save only. After a character replies, Mundi checks the scene and their event media. The AI narrates the selected event.</p>
+        <p>For this save only. Mundi checks for matching characters and media on a reply or when you enter a room. The AI narrates the selected event.</p>
         ${check('enable', 'Enable for this adult cast (player and participants 18+)', c.enabled)}
-        <div class="mu-row"><label>Frequency<select data-input="ec-chance">${[[3,'Rare'],[10,'Occasional'],[25,'Frequent'],[100,'Every eligible turn']].map(([v,n]) => option(String(v), n + ' · ' + v + '%', c.chance === v)).join('')}</select></label>
+        <div class="mu-row"><label>Frequency<select data-input="ec-chance">${[[3,'Rare'],[10,'Occasional'],[25,'Frequent'],[100,'Every eligible trigger']].map(([v,n]) => option(String(v), n + ' · ' + v + '%', c.chance === v)).join('')}</select></label>
         <label>Cooldown (game minutes)<input type="number" min="0" max="1440" data-input="ec-cooldown" value="${c.cooldown}"></label>
         <label>Daily maximum<input type="number" min="1" max="100" data-input="ec-limit" value="${c.limit}"></label></div>
-        <div class="mu-row"><button class="mu-primary" data-act="ec-edit">+ New event</button><button data-act="ec-edit" data-beach="1">Use beach example</button></div>
+        <div class="mu-row"><button class="mu-primary" data-act="ec-edit">+ New event</button><button data-act="ec-edit" data-beach="1">Use beach example</button><button data-act="ec-edit" data-shower="1">Use shower example</button></div>
         ${c.rules.map((r,i) => `<div class="mu-row"><button data-act="ec-edit" data-i="${i}">Edit · ${esc(r.name)}</button>
-        <small>${r.enabled ? '' : 'Paused · '}${esc(r.media)} · ${r.allHomes ? 'All houses and apartments' + (r.homeRooms?.length ? ' · ' + esc(r.homeRooms.map(k => rooms.get(k) ?? k).join(', ')) : '') + (r.places.length ? ' + ' + r.places.length : '') : r.places.length ? r.places.length + ' locations' : 'Anywhere'}</small></div>`).join('')}</section>`;
+        <small>${r.enabled ? '' : 'Paused · '}${triggers[r.trigger ?? 'conversation']} · ${esc(r.media)} · ${r.allHomes ? 'All houses and apartments' + (r.homeRooms?.length ? ' · ' + esc(r.homeRooms.map(k => rooms.get(k) ?? k).join(', ')) : '') + (r.places.length ? ' + ' + r.places.length : '') : r.places.length ? r.places.length + ' locations' : 'Anywhere'}</small></div>`).join('')}</section>`;
     const r = draft.rule;
     const places = new Map(w.places.map(p => [p.id,p.name]));
     if (!places.has(g.player.loc)) places.set(g.player.loc,'Current location');
     const field = (k: 'name'|'media'|'outfits', label: string) => `<label>${label}<input data-input="ec-field" data-k="${k}" data-focus="ec-${k}" value="${esc(r[k])}"></label>`;
     return `<section class="mu-wc-sec mu-ec"><h3>${draft.index < 0 ? 'New event' : 'Edit event'}</h3>
+        <label>Trigger<select data-input="ec-field" data-k="trigger">${Object.entries(triggers).map(([v,n])=>option(v,n,(r.trigger ?? 'conversation') === v)).join('')}</select></label>
+        <small>Room entry checks people already in the room, excluding companions following you. Describe what they are doing in the event.</small>
         ${check('active','Active',r.enabled)}${field('name','Event name')}${field('media','Event label or video filename')}
         <small>Example: beach_mishap uses event_beach_mishap.webp and its matching video. For a standalone video, enter beach_mishap.webm. Missing media skips the event.</small>
         <div class="mu-row"><label>Gender<select data-input="ec-field" data-k="gender">${option('','Any',!r.gender)}${gendersOf(w).map(x=>option(x.id,x.name,x.id===r.gender)).join('')}</select></label>
@@ -64,13 +73,14 @@ ACT['ec-edit'] = el => {
     const g = game(), w = g && getWorld(g.world), c = config();
     if (!g || !w || !c) return;
     const index = Number(el.dataset.i ?? -1);
-    const rule = index >= 0 ? structuredClone(c.rules[index]) : el.dataset.beach ? beach(w) : blank();
+    const rule = index >= 0 ? structuredClone(c.rules[index]) : el.dataset.shower ? shower() : el.dataset.beach ? beach(w) : blank();
     draft = { g, index, rule, anywhere: !el.dataset.beach && !rule.allHomes && !rule.places.length };
     notify();
 };
 INPUT['ec-field'] = el => {
     const k = el.dataset.k;
     if (draft && (k === 'name' || k === 'media' || k === 'gender' || k === 'outfits' || k === 'prompt' || k === 'choices')) draft.rule[k] = el.value;
+    if (draft && k === 'trigger' && (el.value === 'entry' || el.value === 'both' || el.value === 'conversation')) draft.rule.trigger = el.value;
     if (draft && k === 'side') draft.rule.side = el.value === 'left' ? 'left' : 'right';
 };
 INPUT['ec-active'] = el => { if (draft) draft.rule.enabled = el.checked; };

@@ -228,7 +228,13 @@ or select multiple room types. Leave all room types unchecked to allow the whole
 identifiable rooms skip room-specific events. Additional public locations still match independently.
 Supply a matching media label, narration instructions and player responses.
 
-After a character replies, Mundi checks eligibility and rolls once per player turn. The default
+Choose **Conversation** (the default), **Room entry**, or **Both**. Mundi rolls once per eligible
+player turn or room entry, even when several people are present. Room entry checks the occupants
+of the destination room, excluding companions following you. Opening a menu or loading a save
+does not count as entering. **Use shower example** sets up a bathroom rule with the media label
+`shower_surprise`. The shower is part of the narration. Mundi checks occupancy, not an NPC shower schedule.
+
+The default
 **Occasional** setting gives a 10% chance, with a two-hour in-game cooldown and a maximum of three
 events per day. You can adjust all three settings. If no matching media is available, the event is
 skipped. Otherwise the AI narrates the character’s reaction and Mundi opens the popup. Pick a response

@@ -1,3 +1,4 @@
+import { queueRoomEntry } from './encounters.js';
 // The world map: full screen, zoom and drag, a pin for every place. Hovering a pin opens a small card next to it
 // (what the place is, who is there; at your own place, what you can do). Clicking a pin goes there.
 import { lex, appRef } from '../core/lexicon.js';
@@ -553,7 +554,7 @@ export async function travelTo(loc: string, road?: 'camp' | 'push', late?: 'taxi
     saveGame();
     await syncScene();
     state.view = 'scene';   // arriving somewhere opens its scene (with its things to do), even when nobody is there
-    // (the elevator ride on arriving at an apartment is gone: it only got in the way)
+    if (g.player.loc === loc) void queueRoomEntry(g);
     notify();
     return true;
 }
