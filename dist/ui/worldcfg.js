@@ -438,6 +438,7 @@ INPUT['wc-privacy'] = el => {
     if (!row.level && !row.entry)
         delete map[key];
     saveGame();
+    refreshPrompt();
     notify();
 };
 function workOutfitTab(g, w) {

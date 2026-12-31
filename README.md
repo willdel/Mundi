@@ -224,9 +224,12 @@ remain available. Display preferences never change interaction eligibility.
 **Include NPC meter descriptions in AI context** is a separate per-save switch, on by default.
 It adds short, qualitative cues for up to three eligible characters you have met, in a private
 one-on-one scene or when they have romantic interest or an established relationship. The cues
-include privacy and bystanders, omit the player's Lust and exact scores, and stay inside the
-existing **Intimate profiles** context budget. Turning this off leaves existing profile text
-and boundaries intact.
+omit the player’s Lust and exact scores. **World → AI context → Character meters** controls
+the same switch. **Intimate profiles** remains separate.
+
+**Privacy and surroundings** sends the location’s privacy level, number of other characters,
+background crowd and potential for entry even with Romance or adult content disabled.
+Both new blocks support custom templates using `{text}`, previews and the AI context budget.
 
 ### Privacy and surroundings
 

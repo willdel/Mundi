@@ -15,7 +15,7 @@ export function adultSettingHtml(g: Save): string {
         <option value="hidden" ${cfg(g).meterDisplay==='hidden'?'selected':''}>Hidden</option></select></label>
         <small>Applies to phone profiles and your HUD. World → People keeps the editable values.</small>
         <label class="mu-check"><input type="checkbox" data-input="wc-meter-context" ${cfg(g).meterContext!==false?'checked':''}>
-        <span>Include NPC meter descriptions in AI context<small>Uses the Intimate profiles block for relevant scenes. Independent of display mode.</small></span></label>`:''}
+        <span>Include NPC meter descriptions in AI context<small>Also available under AI context → Character meters. Independent of display mode.</small></span></label>`:''}
         </section>`;
 }
 

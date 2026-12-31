@@ -8,7 +8,7 @@ import './longlife.js';
 import './fading.js'; // romance fades without contact, partners may leave (day by day)   // people's lives over the weeks (runs by itself, day by day)
 import { feelingLine, physiqueLine } from './life.js';
 import { goalLine, checkGoals } from './goals.js';
-import { game, settings, changed, adultOn, toast, saveGame } from '../core/store.js';
+import { cfg, game, settings, changed, adultOn, toast, saveGame } from '../core/store.js';
 import { getWorld, homeNeedsOn } from '../core/world.js';
 import { aiLangNote } from '../core/i18n.js';
 import { setPrompt, nameOf, chat } from '../st/bridge.js';
@@ -91,6 +91,7 @@ import './photobooks.js'; // (photography) photobooks and their royalties
 import './letters.js';
 import './spread.js'; // opinions spread through friends (day by day)
 import './journey.js';
+import { privacyContext } from './privacy.js';
 import { meterContext } from './metercontext.js';
 import { systemOn, blockSystem, isScenario, SCENARIO_STARTS } from '../core/world.js';
 import { lockedOutLine } from './bills.js';
@@ -98,6 +99,7 @@ import { sceneLines } from './hooks.js'; // (C-7) the market's lines at a sale a
 export const PROMPT_KEY = 'mundi_scene';
 export const BLOCKS = [
     { id: 'core', name: 'Scene basics', desc: 'World, day and time, weather, place, who is here, and the rules of the scene.' },
+    { id: 'privacy', name: 'Privacy and surroundings', desc: 'Current privacy level, other people, background crowds and whether someone could enter. Applies to ordinary conversations too.', cut: 8 },
     { id: 'around', name: 'Who is around', desc: 'How the world\'s own people here look and sound, and the staff, regulars and passers-by the AI may describe in the background (in worlds that have them).', cut: 7 },
     { id: 'world', name: 'The mood around', desc: 'How busy it is here, the public mood and tension of the region, and its prices.', cut: 4 },
     { id: 'memories', name: 'Memories', desc: 'What the people here remember about you, and what happened earlier in this place.', cut: 9 },
@@ -110,6 +112,7 @@ export const BLOCKS = [
     { id: 'threads', name: 'Their stories', desc: 'The secrets and storylines of the people here (kept hidden until you learn them), and favors they owe you.', cut: 7 },
     { id: 'family', name: 'Your children', desc: 'Your children\'s age and how to treat them. Always sent when they are here.' },
     { id: 'gender', name: 'Gender and attraction', desc: 'The gender and pronouns of the people here (and yours), and who they are attracted to when it is not everyone.', cut: 6 },
+    { id: 'characterMeters', name: 'Character meters', desc: 'Private Lust and Inhibition cues for eligible NPCs in relevant scenes. This switch applies to this save.', cut: 5 },
     { id: 'intimate', name: 'Intimate profiles', desc: 'Adult content only: what the people here want and like in intimacy, in a private scene or when they are drawn to someone here. Their hard limits are sent even over the budget.', cut: 5 },
     { id: 'ties', name: 'Family and ties', desc: 'Who is whose sister or parent, who lives or works together, and how the people here feel about each other.', cut: 6 },
     { id: 'needs', name: 'How you feel', desc: 'Hunger, tiredness… only what stands out.', cut: 6 },
@@ -129,7 +132,7 @@ export const DEFAULT_RULES = 'Write only what happens in this place and at this 
 export const applyTemplate = (tpl, text) => (!tpl?.trim() || !text.trim() ? text : tpl.includes('{text}') ? tpl.split('{text}').join(text) : tpl);
 // The blocks this world has: those of a system turned off in it are gone (Home: needs turned on for this game count),
 // and so are intimate profiles in a game without adult content.
-export const blocksOf = (w, g) => BLOCKS.filter(b => (!blockSystem(b.id) || systemOn(w, blockSystem(b.id)) || (b.id === 'needs' && !!w && isScenario(w) && homeNeedsOn(g))) && (b.id !== 'intimate' || adultOn(g)));
+export const blocksOf = (w, g) => BLOCKS.filter(b => (!blockSystem(b.id) || systemOn(w, blockSystem(b.id)) || (b.id === 'needs' && !!w && isScenario(w) && homeNeedsOn(g))) && (!['intimate', 'characterMeters'].includes(b.id) || adultOn(g)));
 export const promptCfg = () => {
     const s = settings();
     s.promptCfg ??= {};
@@ -190,6 +193,7 @@ export function sceneBlocks() {
             ...(guestLine(g, present) ? [guestLine(g, present)] : []),
             ...(present.some(r => !r.met) ? [`Strangers to {{user}}: ${present.filter(r => !r.met).map(r => r.name).join(', ')}. They and {{user}} have never met: they do not know each other's names until they talk and introduce themselves.`] : []),
         ],
+        privacy: [privacyContext(g, w)],
         around: [...sheets.map(r => castSheet(w, r)), bg ? backgroundLine(g, w, here) : ''],
         // only the people in this scene and this place: nobody else's memories, nobody else's whereabouts
         world: [worldLine(g, w), festivalLine(g, w), realmLine(g, w), skiesLine(g, w), ...legendLines(g, w)],
@@ -206,7 +210,8 @@ export function sceneBlocks() {
         ties: [...factionLines(g, w, present), tiesLine(g, present), householdLine(g, w, present), colleaguesLine(g, w, present), feelingsLine(g, w, present), rivalsLine(g, w, present), (() => { const n = new Set(neighbors(g).map(r => r.avatar)); const near = present.filter(r => n.has(r.avatar)).map(r => r.name); return near.length && systemOn(w, 'neighbors') ? `Neighbors of {{user}} (they live in the same area): ${near.join(', ')}.` : ''; })()],
         romance: [romanceLine(g, met), addressLine(g, w, met), ...tierLines(g, w, met)],
         gender: [genderLine(g, w, present)],
-        intimate: [...intimate.lines, pc.off.includes('intimate') ? '' : meterContext(g, w, present), intimate.limits],
+        characterMeters: [meterContext(g, w, present)],
+        intimate: [...intimate.lines, intimate.limits],
         moments: [momentsLine(momentsFor(g, w, present)), wantsLine(g, w, present)],
         threads: [...threadLines(g, w, present), ...favorLines(g, present)],
         family: [familyLine(g, present)],
@@ -220,7 +225,7 @@ export function sceneBlocks() {
     const out = blocksOf(w, g).map(b => {
         const own = (raw[b.id] ?? []).filter(Boolean).join('\n');
         const text = b.id === 'core' ? `${own}\n${tail}` : applyTemplate(pc.text[b.id], own);
-        const x = { id: b.id, text, state: !text.trim() ? 'empty' : b.cut && pc.off.includes(b.id) ? 'off' : 'sent' };
+        const x = { id: b.id, text, state: b.id === 'characterMeters' && cfg(g).meterContext === false ? 'off' : !text.trim() ? 'empty' : b.cut && pc.off.includes(b.id) ? 'off' : 'sent' };
         if (b.id === 'intimate' && intimate.limits)
             x.keep = intimate.limits;
         return x;

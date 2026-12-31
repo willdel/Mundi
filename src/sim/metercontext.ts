@@ -3,9 +3,9 @@ import { systemOn, type WorldDef } from '../core/world.js';
 import { isMinor } from './family.js';
 import { YOU, ro, statusOf } from './rel.js';
 import { lustWord, inhibitionWord, meters } from './adultmeters.js';
-import { levels, surroundings } from './privacy.js';
+import { surroundings } from './privacy.js';
 
-// Keep the guidance inside the existing budgeted Intimate profiles block.
+// Qualitative guidance for the independent Character meters block.
 export function meterContext(g:Save,w:WorldDef,present:Resident[]):string {
     if (!adultOn(g) || cfg(g).meterContext===false || !systemOn(w,'romance') ||
         !present.length || isMinor(g,YOU) || present.some(r=>isMinor(g,r.avatar))) return '';
@@ -22,6 +22,6 @@ export function meterContext(g:Save,w:WorldDef,present:Resident[]):string {
         if (lines.length===3) break;
     }
     if (!lines.length) return '';
-    const others=s.background?'background bystanders present':present.length>1?'others present':'no bystanders';
-    return `Private character cues (each knows only their own feelings; desire implies neither attraction nor consent). ${levels[s.level]}, ${others}. ${lines.join('; ')}.`;
+
+    return `Private character cues (each knows only their own feelings; desire implies neither attraction nor consent). ${lines.join('; ')}.`;
 }

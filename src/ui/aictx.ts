@@ -2,7 +2,7 @@
 // budget drops the least important blocks first, and the count shows how much of the model's context it takes.
 // The texts are yours to change: each block's own text, the scene's rules, and instructions of your own. World lore
 // has a limit of rows of its own (E32), and the rows it left out are listed under it.
-import { esc, notify, saveSettings, game, settings, UI } from '../core/store.js';
+import { cfg, esc, notify, saveSettings, game, settings, UI } from '../core/store.js';
 import { feedPrefs } from '../sim/feed.js';
 import { talkOn } from '../sim/talkcolors.js';
 import { getWorld } from '../core/world.js';
@@ -58,11 +58,12 @@ export function tabAiContext(): string {
         </section>
         <section class="mu-wc-sec"><h4>Blocks</h4><div class="mu-aic-list">${blocksOf(w, g).map(b => {
             const x = blocks.find(y => y.id === b.id);
+            const meter = b.id === 'characterMeters';
             const st = x?.state ?? 'empty';
             const tag = st === 'sent' ? `≈ ${estTokens(x!.text)} tokens` : st === 'cut' ? (x?.keep ? 'over the budget: only the hard limits are sent' : 'left out: over the budget') : st === 'off' ? 'off' : 'nothing to send here';
             const own = b.id === 'core' || b.id === 'extra' ? '' : pc.text[b.id] ?? '';
             return `<div class="mu-aic-row is-${st}">
-                ${b.cut ? `<input type="checkbox" class="mu-toggle" data-input="aic-block" data-id="${esc(b.id)}" ${pc.off.includes(b.id) ? '' : 'checked'}>` : `<span class="mu-aic-lock" title="Always sent">${icon('pin')}</span>`}
+                ${b.cut ? `<input type="checkbox" class="mu-toggle" data-input="${meter?'wc-meter-context':'aic-block'}" data-id="${esc(b.id)}" ${(meter ? g && cfg(g).meterContext===false : pc.off.includes(b.id)) ? '' : 'checked'}>` : `<span class="mu-aic-lock" title="Always sent">${icon('pin')}</span>`}
                 <span><b>${esc(b.name)}${own.trim() ? ' <small class="mu-aic-own">your text</small>' : ''}</b><small>${esc(b.desc)}</small></span><em>${tag}</em>
                 ${b.id === 'core' ? '' : `<button class="mu-ghost mu-ibtn" data-act="aic-edit" data-id="${esc(b.id)}" title="Change the text">${icon(A.edit === b.id ? 'up' : 'pen')}</button>`}</div>
                 ${b.id === 'lore' && dropped.length ? droppedLore(dropped) : ''}

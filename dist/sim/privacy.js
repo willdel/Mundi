@@ -37,3 +37,12 @@ export function privacyMatches(g, w, who, p) {
     const audience = s.background || others.some(x => !x.met) ? 'strangers' : others.length ? 'known' : 'alone';
     return !p.audience?.length || p.audience.includes(audience);
 }
+/** The setting is observable regardless of relationship or adult settings. */
+export function privacyContext(g, w) {
+    const s = surroundings(g, w);
+    const count = s.people.length;
+    const cast = count === 0 ? 'no other characters here' : count === 1 ? 'one other character here' : count + ' other characters here';
+    const background = s.background ? 'background bystanders present' : 'no background crowd';
+    const entry = s.entry === 'open' ? 'someone could enter' : 'secluded';
+    return `Privacy: ${levels[s.level]}; ${cast}, ${background}; ${entry}.`;
+}

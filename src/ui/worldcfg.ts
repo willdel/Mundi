@@ -433,7 +433,7 @@ INPUT['wc-privacy']=el=>{
     if (!el.value) delete row[field];
     else if (Object.hasOwn(field==='level'?levels:access,el.value)) Object.assign(row,{[field]:el.value});
     if (!row.level && !row.entry) delete map[key];
-    saveGame(); notify();
+    saveGame(); refreshPrompt(); notify();
 };
 
 function workOutfitTab(g: Save, w: WorldDef) {
