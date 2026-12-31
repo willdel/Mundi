@@ -8,7 +8,7 @@ import { onDay } from './hooks.js';
 import { residents, whereNow, presentAt } from './people.js';
 import { regionOf, regionState } from './worldstate.js';
 import { whenHolds, whenPlace, whenRegionOk, parseWhen, levelHolds, personNamed } from './when.js';
-import { note, facts, factText } from './facts.js';
+import { note, facts, factText, knowledgeOf, canSpread, knows } from './facts.js';
 import { homeSpot, takenHomes } from './homes.js';
 import { lifeMoment } from './happenings.js';
 import { couplePairs, casualPairs, pastPairs, pastWords, fr } from './rel.js';
@@ -145,10 +145,17 @@ function spreadRumors(g: Save, w: WorldDef): string[] {
     if (!systemOn(w, 'rumors')) return [];
     const st = L(g);
     const yesterday = nowAbs(g) - 1440;
-    for (const f of facts(g).filter(f => f.at >= yesterday && f.who.length && GOSSIP.includes(f.kind ?? '') && !st.rumors.some(r => r.id === f.id))) {   // somebody has to have seen it
-        st.rumors.push({ id: f.id, text: factText(f, personaName()), at: f.at, knownBy: [...f.who], heat: 100, hops: Object.fromEntries(f.who.map(a => [a, 0])) });
+    for (const f of facts(g).filter(f => f.at >= yesterday && canSpread(f) && GOSSIP.includes(f.kind ?? '') && !st.rumors.some(r => r.id === f.id))) {   // somebody has to have seen it
+        const k=knowledgeOf(f);
+        const first=[...k.participants,...k.witnesses].filter(a=>knows(f,a));
+        if (first.length) st.rumors.push({ id:f.id, text:factText(f,personaName()), at:f.at, knownBy:first, heat:100, hops:Object.fromEntries(first.map(a=>[a,0])) });
     }
     seedWorldRumors(g, w);
+    // Old saves can already contain rumors seeded from private records.
+    st.rumors=st.rumors.filter(r=>{
+        const source=facts(g).find(f=>f.id===r.id);
+        return !source || canSpread(source);
+    });
     const people = residents(g);
     const spots = (r: Resident) => new Set([...r.leisure, w.occupations.find(o => o.id === r.occupation)?.place ?? '', whereNow(g, w, r)].filter(Boolean));
     for (const rumor of st.rumors) {
@@ -240,8 +247,15 @@ export function startCaughtRumor(g: Save, w: WorldDef, text: string, place: stri
 const garble = (hops: number) => (hops >= 4 ? ' (heard it fourth- or fifth-hand: details may be wrong or exaggerated)' : hops >= 2 ? ' (secondhand)' : '');
 export function rumorLines(g: Save, present: Resident[]) {
     const out: string[] = [];
-    for (const r of present) {
-        const heard = L(g).rumors.filter(x => (!x.adult || adultOn(g)) && x.knownBy.includes(r.avatar) && !x.about?.includes(r.avatar) && !facts(g).find(f => f.id === x.id)?.who.includes(r.avatar)).slice(-2);
+    const shown=new Set<string>();
+    for (const r of present.filter(p=>p.met)) {
+        const heard = L(g).rumors.filter(x => {
+            if (shown.has(x.id) || (x.adult && !adultOn(g))) return false;
+            const source=facts(g).find(f=>f.id===x.id);
+            if (source && (!canSpread(source) || knows(source,r.avatar))) return false;
+            return present.every(p=>x.knownBy.includes(p.avatar) && !x.about?.includes(p.avatar) && !source?.forgot?.includes(p.avatar));
+        }).slice(-2);
+        heard.forEach(x=>shown.add(x.id));
         if (heard.length) out.push(`${r.name} has heard around town: ${heard.map(h => `${h.text}${garble(h.hops?.[r.avatar] ?? 1)}`).join(' ')}`);
     }
     return out;
@@ -252,7 +266,9 @@ export function overhear(g: Save, w: WorldDef, present: Resident[]): Rumor[] {
     const got: Rumor[] = [];
     for (const rumor of L(g).rumors) {
         if (rumor.knownBy.includes(YOU) || (rumor.adult && !adultOn(g))) continue;
-        const teller = present.find(r => rumor.knownBy.includes(r.avatar));
+        const source=facts(g).find(f=>f.id===rumor.id);
+        if (source && !canSpread(source)) continue;
+        const teller = present.find(r => rumor.knownBy.includes(r.avatar) && !source?.forgot?.includes(r.avatar));
         if (!teller || rnd(g, `hear|${rumor.id}|${g.minutes}`) > 0.3) continue;
         rumor.knownBy.push(YOU); rumor.hops ??= {}; rumor.hops[YOU] = (rumor.hops[teller.avatar] ?? 1) + 1; rumor.heard = nowAbs(g);
         got.push(rumor);

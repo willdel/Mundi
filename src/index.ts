@@ -79,7 +79,12 @@ function addSettingsBlock() {
     setInterval(() => { if (chk.checked !== !!settings().openOnStart) chk.checked = !!settings().openOnStart; }, 1500);
 }
 
+import { interceptHistory, recordAudience } from './sim/audience.js';
+(globalThis as any).mundiKnowledgeFilter=interceptHistory;
+
 function follow() {
+    on('MESSAGE_SENT',recordAudience);
+    on('MESSAGE_RECEIVED',recordAudience);
     const redraw = () => { if (state.open) notify(); };
     // The kind of generation running, as SillyTavern names it ('normal', 'swipe', 'continue', 'impersonate', 'quiet'…).
     // A 'quiet' one is a call outside the scene (the Expressions classifier in Full Context mode, a summary, /gen):

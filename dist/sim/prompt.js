@@ -19,6 +19,7 @@ import { partyLine as houseLine } from './houseparty.js';
 import { feelings } from './needs.js';
 import { planLines, busyLine, fixLines } from './plans.js';
 import { visitorLine } from './visitors.js';
+import { audience } from './audience.js';
 import { personalContext } from './knowledge.js';
 import { memoryLines } from './facts.js';
 import { diaryLines } from './diary.js';
@@ -104,7 +105,7 @@ export const BLOCKS = [
     { id: 'around', name: 'Who is around', desc: 'How the world\'s own people here look and sound, and the staff, regulars and passers-by the AI may describe in the background (in worlds that have them).', cut: 7 },
     { id: 'world', name: 'The mood around', desc: 'How busy it is here, the public mood and tension of the region, and its prices.', cut: 4 },
     { id: 'personalKnowledge', name: 'Personal knowledge', desc: 'Today’s birthday and life events plus up to two recent messages in one-on-one scenes. Also enables personal facts in phone replies and recall in interaction requests.', cut: 12 },
-    { id: 'memories', name: 'Memories', desc: 'What the people here remember about you, and what happened earlier in this place.', cut: 9 },
+    { id: 'memories', name: 'Memories', desc: 'Facts known to everyone present and relevant public events.', cut: 9 },
     { id: 'plans', name: 'Plans', desc: 'Plans you made with the people here.', cut: 8 },
     { id: 'focus', name: 'Scene focus', desc: 'Why you are here: a date, a meet-up, someone who came along.', cut: 8 },
     { id: 'language', name: 'Language', desc: 'When you don\'t speak the local language well yet (a newcomer in Tokyo): how much you follow, and with whom you share another language.', cut: 7 },
@@ -118,7 +119,7 @@ export const BLOCKS = [
     { id: 'intimate', name: 'Intimate profiles', desc: 'Adult content only: what the people here want and like in intimacy, in a private scene or when they are drawn to someone here. Their hard limits are sent even over the budget.', cut: 5 },
     { id: 'ties', name: 'Family and ties', desc: 'Who is whose sister or parent, who lives or works together, and how the people here feel about each other.', cut: 6 },
     { id: 'needs', name: 'How you feel', desc: 'Hunger, tiredness… only what stands out.', cut: 6 },
-    { id: 'diary', name: 'Diary', desc: 'The last two days of your diary.', cut: 5 },
+    { id: 'diary', name: 'Diary', desc: 'The last two days of your diary when alone.', cut: 5 },
     { id: 'lore', name: 'World lore', desc: 'World lore that switches on with weather, time or place.', cut: 5 },
     { id: 'feelings', name: 'Their feelings', desc: 'Feelings with an end date, like "upset: you stood them up".', cut: 4 },
     { id: 'you', name: 'About you', desc: 'How fit you look and your life goal (RPG: level, class, titles, hit points).', cut: 3 },
@@ -175,6 +176,7 @@ export function sceneBlocks() {
         return [];
     const here = scenePlace(g, w); // (homerooms) the home with the room you're in: "My home › Shared kitchen"
     const present = sceneHere(g, w);
+    const listeners = audience(g, present);
     const met = present.filter(r => r.met);
     const pc = promptCfg();
     const intimate = blocksOf(w, g).some(b => b.id === 'intimate') ? profileLines(g, w, here, present) : { lines: [], limits: '' };
@@ -199,9 +201,9 @@ export function sceneBlocks() {
         around: [...sheets.map(r => castSheet(w, r)), bg ? backgroundLine(g, w, here) : ''],
         // only the people in this scene and this place: nobody else's memories, nobody else's whereabouts
         world: [worldLine(g, w), festivalLine(g, w), realmLine(g, w), skiesLine(g, w), ...legendLines(g, w)],
-        diary: diaryLines(g),
-        personalKnowledge: [personalContext(g, w, present, personaName())],
-        memories: [...memoryLines(g, w, met, personaName()), ...placeMemoryLines(g, w, present)],
+        diary: present.length ? [] : diaryLines(g),
+        personalKnowledge: [personalContext(g, w, listeners, personaName())],
+        memories: [...memoryLines(g, w, listeners, personaName()), ...placeMemoryLines(g, w, present)],
         plans: [...fixLines(g, present), ...planLines(g, present, w), busyLine(g, w, present), visitorLine(g, w, present)],
         language: languageLines(g, w, present),
         focus: [eventLine(g, w), combatLine(g, w), prisonLine(g, w), ...towerLines(g, w), ...contractLines(g, w), ...institutionLines(g, w), focusLine(g, w, present, bg), ...whyHereLines(g, w, present), ...questLines(g), ...sceneLines.flatMap(f => f(g, w, present))],
@@ -218,7 +220,7 @@ export function sceneBlocks() {
         moments: [momentsLine(momentsFor(g, w, present)), wantsLine(g, w, present)],
         threads: [...threadLines(g, w, present), ...favorLines(g, present)],
         family: [familyLine(g, present)],
-        rumors: rumorLines(g, met),
+        rumors: rumorLines(g, listeners),
         lore: activeWorldLore(g, w, loreMax(w)),
         needs: [feelings(g, w)],
         extra: [pc.extra],

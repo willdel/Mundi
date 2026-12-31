@@ -4,6 +4,7 @@
 import { esc, game, notify, saveGame, toast, state, nowAbs } from '../core/store.js';
 import { getWorld, systemOn } from '../core/world.js';
 import { sysOn } from '../sim/romance.js';
+import { sceneHistory } from '../sim/audience.js';
 import { chat, quiet, sendCanned, setPrompt, thumb, speakerOf, turnsSince } from '../st/bridge.js';
 import { momentsOf, dropMoment } from '../sim/moments.js';
 import { ASK_WHAT, ASK_TRIES, askedAlready, turnedDown } from '../sim/initiative.js';
@@ -273,7 +274,7 @@ export async function checkAsk() {
         return;
     const list = chat();
     // their reply: by name (ignoring case and extra words), or the only other person who answered
-    const others = list.slice(ASK.from).filter((m) => !m.is_user && !m.is_system && !m.extra?.mundi_narrator);
+    const others = sceneHistory(list.slice(ASK.from), ASK.avatar).filter((m) => !m.is_user && !m.is_system && !m.extra?.mundi_narrator);
     const low = ASK.name.toLowerCase().trim(), first = low.split(/\s+/)[0];
     const named = (m) => { const n = String(m.name ?? '').toLowerCase().trim(); return n === low || n.split(/\s+/)[0] === first; };
     const speakers = new Set(others.map((m) => String(m.name ?? '')));
@@ -290,7 +291,7 @@ export async function checkAsk() {
     const { avatar, name, kind, onYes } = ASK;
     // everything since the question (their words, and yours: a story direction like "she says yes" counts too)
     const clean = (t) => String(t ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-    const said = list.slice(Math.max(0, ASK.start - 1)).filter((m) => !m.is_system)
+    const said = sceneHistory(list.slice(Math.max(0, ASK.start - 1)), avatar).filter((m) => !m.is_system)
         .map((m) => `${m.is_user ? `${personaName()} (the player)` : String(m.name ?? '')}: ${clean(m.mes)}`).join('\n').slice(-2500);
     let answer = 'maybe';
     try {
@@ -369,7 +370,7 @@ export async function checkReverse() {
     const r = m && g.cast[m.who];
     if (!m || !r || !m.ask)
         return;
-    const since = chat().slice(m.sent).filter((x) => !x.is_system);
+    const since = sceneHistory(chat().slice(m.sent), m.who).filter((x) => !x.is_system);
     const theirs = since.findIndex((x) => !x.is_user && speakerOf(x) === m.who);
     if (theirs < 0 || !since.slice(theirs + 1).some((x) => x.is_user))
         return;

@@ -141,6 +141,7 @@ export function placeMemoryLines(g: Save, w: WorldDef, present: Resident[]): str
     const often = present.filter(r => job(r)?.place !== loc && r.leisure.includes(loc)).map(r => r.name);
     if (works.length) out.push(`${works.join(', ')} ${works.length > 1 ? 'work' : 'works'} here.`);
     if (often.length) out.push(`${often.join(', ')} ${often.length > 1 ? 'come' : 'comes'} here often.`);
+    if (present.length!==1) return out;
     const now = nowAbs(g);
     for (const r of present.filter(x => x.met)) {
         const s = lastSeen(g, r.avatar);

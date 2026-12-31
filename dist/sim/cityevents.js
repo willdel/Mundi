@@ -126,7 +126,7 @@ export function afterEvent(g, w, a) {
     }
     if (a.id === `x-evs-${x.ev.id}`) {
         c.went.push(`${x.key}#stage`);
-        note(g, '{u} performed at the {0}.', [x.ev.name], [], g.player.loc, 'social');
+        note(g, '{u} performed at the {0}.', [x.ev.name], [], g.player.loc, 'social', { visibility: 'public' });
     }
     return out;
 }

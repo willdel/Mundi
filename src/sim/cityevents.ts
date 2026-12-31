@@ -103,7 +103,7 @@ export function afterEvent(g: Save, w: WorldDef, a: { id: string; minutes?: numb
         const s = (g.player as any).learning; if (s?.count) s.count.events = (s.count.events ?? 0) + 1;
         note(g, '{u} went to the {0}.', [x.ev.name], [], g.player.loc, 'social');
     }
-    if (a.id === `x-evs-${x.ev.id}`) { c.went.push(`${x.key}#stage`); note(g, '{u} performed at the {0}.', [x.ev.name], [], g.player.loc, 'social'); }
+    if (a.id === `x-evs-${x.ev.id}`) { c.went.push(`${x.key}#stage`); note(g, '{u} performed at the {0}.', [x.ev.name], [], g.player.loc, 'social', {visibility:'public'}); }
     return out;
 }
 // For the AI: what is going on here.

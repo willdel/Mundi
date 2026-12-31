@@ -11,7 +11,7 @@ import { onDay } from './hooks.js';
 import { social, textFrom } from './social.js';
 import { personaName } from '../st/bridge.js';
 import { records } from './msglog.js';
-import { facts, factText } from './facts.js';
+import { facts, factText, canSpread } from './facts.js';
 import { rumorPool } from './living.js';
 import { styleOf } from './intimacy.js';
 import { ro, pairOf, partnersOf, idOf, YOU } from './rel.js';
@@ -46,7 +46,7 @@ export function rumorTexts(g, w) {
     const s = social(g), me = personaName();
     for (const rumor of rumorPool(g)) {
         const f = facts(g).find(x => x.id === rumor.id);
-        if (!f || !CHEATING.includes(f.t))
+        if (!f || !canSpread(f) || !CHEATING.includes(f.t))
             continue;
         const other = f.who[0];
         for (const p of myPartners(g)) {

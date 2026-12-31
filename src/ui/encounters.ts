@@ -4,6 +4,7 @@ import { aiLangNote } from '../core/i18n.js';
 import { chat, charOf, currentChatId, me, narratorLine, quiet, speakerOf } from '../st/bridge.js';
 import { activeAction, requiredActions, clothes, currentRoom, matches, record } from '../sim/encounters.js';
 import { isWith } from '../sim/social.js';
+import { sceneHistory } from '../sim/audience.js';
 import { sceneHere, roomNow } from '../sim/homerooms.js';
 import { placeOf } from '../sim/places.js';
 import { dismissEncounter, encounterMedia, show } from './spriteevents.js';
@@ -137,7 +138,7 @@ export async function attempt(id: number | null, rev = revision, random = Math.r
         const name = g.cast[a].name, player = me();
         const fill = (s: string) => s.replaceAll('{character}', () => name).replaceAll('{{user}}', () => player);
         const personality = String(charOf(a)?.personality ?? '').slice(0,700);
-        const recent = arrivals ? 'The player was already in this room. ' + name + ' just walked in. Do not reverse their roles.' : entry ? 'The player just entered this room. The character was already here. No conversation has started.' : chat().slice(Math.max(0,id-3),id+1).map(x => String(x.name) + ': ' + String(x.mes).slice(-500)).join('\n');
+        const recent = arrivals ? 'The player was already in this room. ' + name + ' just walked in. Do not reverse their roles.' : entry ? 'The player just entered this room. The character was already here. No conversation has started.' : sceneHistory(chat().slice(Math.max(0,id-3),id+1),a).map(x => String(x.name) + ': ' + String(x.mes).slice(-500)).join('\n');
         const prompt = `Location: ${placeOf(g,w,loc)?.name ?? loc}${room ? ', ' + room.name : ''}. Character: ${name}. Outfit: ${clothes(g,w,a) || 'usual clothes'}. Player: ${player}.${started && requiredActions(rule).length ? " Current player action: " + started.a.label : ""}
 Character personality: ${personality}
 Scene context:

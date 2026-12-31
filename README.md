@@ -247,8 +247,33 @@ stay out of the recap. Group scenes omit the entire block.
 
 Mundi limits this added context to **360 characters** before custom formatting.
 The scene context budget can still drop it. No extra AI request is needed.
-The toggle controls these additions only. Existing chat history and location memories
-are separate.
+The toggle controls these additions only. In a group, using Talk alone selects
+the conversation partner for personal recall.
+
+### Who remembers what
+
+**World → AI context → Memories** uses a shared event record. A record can identify
+who participated, witnessed the event or learned about it later. Older records use
+the characters named on the record as participants. A location match alone never
+grants access. For example, a public stage performance can be recalled at the venue,
+while a private invitation stays with the participants.
+
+- For a group reply, Mundi selects facts known to everyone in the conversation.
+  A stranger joining the group can change what is included. In a private conversation
+  only the selected character's knowledge is required.
+- Up to six facts share a 600-character allowance for their text and timestamps,
+  regardless of group size. The label and other context blocks have separate costs.
+  The journal keeps records beyond the former 500-fact limit.
+- Personal and private facts cannot seed ordinary gossip or legends. Rumors are
+  supplied only if all listeners have heard them. Diary summaries are for solo play.
+- While playing in Mundi's scene or chat view, new messages record their audience.
+  NPC generation excludes lines from another persona or an unknown audience,
+  including pre-update lines. Your chat history stays visible. This filter does
+  not control context supplied independently by other extensions, cards or lorebooks.
+
+To check this in an existing world, talk privately with one character. Invite another
+and inspect **World → AI context → Memories** and the prompt sent for the next reply.
+Return to a private conversation to check recall again.
 
 ### Privacy and surroundings
 

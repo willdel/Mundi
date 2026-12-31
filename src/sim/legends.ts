@@ -6,7 +6,7 @@ import { residentsOf } from '../core/store.js';
 import type { Save } from '../core/store.js';
 import { systemOn, type WorldDef } from '../core/world.js';
 import { onDay, onHour } from './hooks.js';
-import { facts, fill } from './facts.js';
+import { facts, fill, canSpread } from './facts.js';
 import { regionOf } from './worldstate.js';
 import { addRep } from './standing.js';
 import { personaName } from '../st/bridge.js';
@@ -31,7 +31,7 @@ onDay.push((g, w) => {
     const list = legendsOf(g);
     // new legends from yesterday's great deeds
     const since = (g.day - 1) * 1440;
-    for (const f of facts(g).filter(f => f.at >= since && LEGENDARY.test(f.t) && !list.some(l => l.id === f.id))) {
+    for (const f of facts(g).filter(f => f.at >= since && canSpread(f) && LEGENDARY.test(f.t) && !list.some(l => l.id === f.id))) {
         list.push({ id: f.id, deed: fill(f.t, f.a ?? [], f.u || personaName()), at: f.at, level: 0, regions: [regionOf(g, w, f.place)] });
     }
     // they travel and grow

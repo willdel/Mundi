@@ -65,6 +65,7 @@ node tests/privacy.test.mjs
 node tests/adultmeters.test.mjs
 node tests/metercontext.test.mjs
 node tests/knowledge.test.mjs
+node tests/awareness.test.mjs
 node tests/encounters.test.mjs
 node tests/workoutfits.test.mjs
 echo "build ok"

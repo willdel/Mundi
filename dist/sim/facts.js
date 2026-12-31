@@ -9,19 +9,48 @@ import { placeOf, playerHomeId } from './places.js';
 import { personaName } from '../st/bridge.js';
 import { seenAs } from './hooks.js';
 export { seenAs };
-const MAX = 500;
+// A subject need not be a participant. Never infer witnesses from the address.
+// Old records have subjects only, so limit direct recall to those named avatars.
+function awareness(who, access, kind, place = '') {
+    const participants = [...new Set(access.participants ?? who)];
+    const witnesses = [...new Set(access.witnesses)].filter(a => !participants.includes(a));
+    const informed = [...new Set(access.informed)].filter(a => !participants.includes(a) && !witnesses.includes(a));
+    const sensitive = place.startsWith('home:') || ['love', 'plan', 'thread', 'family'].includes(kind ?? '');
+    const visibility = access.visibility ?? (sensitive ? 'private' : 'shared');
+    return { visibility, participants, witnesses, informed };
+}
+export const knowledgeOf = (f) => f.awareness ?? awareness(f.who, {}, f.kind, f.place);
+export const canSpread = (f) => ['world', 'public', 'shared'].includes(knowledgeOf(f).visibility);
+export function knows(f, avatar) {
+    if (f.forgot?.includes(avatar))
+        return false;
+    const k = knowledgeOf(f);
+    return k.visibility === 'world' || k.visibility === 'public' || k.participants.includes(avatar)
+        || k.witnesses.includes(avatar) || k.informed.includes(avatar);
+}
+export function tell(f, avatar) {
+    const k = f.awareness ??= knowledgeOf(f);
+    if (f.forgot)
+        f.forgot = f.forgot.filter(a => a !== avatar);
+    if (!knows(f, avatar))
+        k.informed.push(avatar);
+}
 export const facts = (g) => (g.facts ??= []);
 // Writes a fact. `who`: the people it is about (their avatars); `place`: where it happened (by default, here).
-export function note(g, t, a = [], who = [], place = g.player.loc, kind = 'event') {
-    const f = { id: `f${nowAbs(g)}_${facts(g).length}`, at: nowAbs(g), place, who: [...new Set(who)], t, a, kind, u: seenAs.map(f => f(g)).find(Boolean) || personaName() };
+export function note(g, t, a = [], who = [], place = g.player.loc, kind = 'event', access = {}) {
+    const store = g;
+    store.factSequence = Math.max(store.factSequence ?? 0, facts(g).length) + 1;
+    const f = { awareness: awareness(who, access, kind, place), id: `k${nowAbs(g)}_${store.factSequence}`, at: nowAbs(g), place, who: [...new Set(who)], t, a, kind, u: seenAs.map(f => f(g)).find(Boolean) || personaName() };
     const list = facts(g);
+    // Match the people and their access as well as the event text.
     // the same thing twice in a row (two clicks) is one fact
     const last = list.at(-1);
-    if (last && last.t === f.t && JSON.stringify(last.a) === JSON.stringify(f.a) && f.at - last.at < 30)
+    if (last && last.place === place && last.kind === kind && last.u === f.u && !last.forgot?.length &&
+        last.t === f.t && f.at >= last.at && f.at - last.at < 30 &&
+        JSON.stringify(last.a) === JSON.stringify(f.a) && JSON.stringify(last.who) === JSON.stringify(f.who) &&
+        JSON.stringify(knowledgeOf(last)) === JSON.stringify(f.awareness))
         return last;
     list.push(f);
-    if (list.length > MAX)
-        list.splice(0, list.length - MAX);
     return f;
 }
 // Text written for the player ("You nail the chorus") told to the AI: quoted, as what {{user}} was told, so the AI
@@ -31,27 +60,36 @@ export const fill = (t, a = [], u = 'You') => t.replace(/\{u\}/g, u).replace(/\{
 // someone else (an earlier character you played) did it: their name, not yours
 export const factText = (f, u = 'You') => fill(f.t, f.a, f.u && f.u !== personaName() ? f.u : u);
 export const placeName = (g, w, id) => (id === playerHomeId ? 'home' : id === 'out' ? 'out of the house' : placeOf(g, w, id)?.name ?? id);
-// What the AI may be told: a fact everyone in it has forgotten (the rewards shop's "A fresh start") isn't; the journal keeps it.
-const remembered = (f, avatar) => !f.forgot?.length || (avatar ? !f.forgot.includes(avatar) : f.who.some(a => !f.forgot.includes(a)));
-export const factsOf = (g, avatar, n = 6) => facts(g).filter(f => f.who.includes(avatar) && remembered(f, avatar)).slice(-n);
-export const factsAt = (g, place, n = 3) => facts(g).filter(f => f.place === place && remembered(f)).slice(-n);
-/** Someone forgets everything they were part of ("A fresh start"): the AI is no longer told it as theirs; the journal
- *  keeps it. */
-export function forgetFacts(g, avatar) { for (const f of facts(g))
-    if (f.who.includes(avatar) && !f.forgot?.includes(avatar))
-        f.forgot = [...(f.forgot ?? []), avatar]; }
-// For the AI: only the people in this scene, and this place (surgical injection).
+// The journal retains the underlying event even after a character forgets it.
+export const factsOf = (g, avatar, n = 6) => facts(g).filter(f => knows(f, avatar)).slice(-n);
+export const factsAt = (g, place, n = 3) => facts(g).filter(f => f.place === place && ['public', 'world'].includes(knowledgeOf(f).visibility)).slice(-n);
+export function forgetFacts(g, avatar) {
+    for (const f of facts(g))
+        if (knows(f, avatar))
+            (f.forgot ??= []).push(avatar);
+}
+// The shared generation prompt is visible to every character, including strangers.
+// Select once for the entire scene, independent of the number of people present.
 export function memoryLines(g, w, present, me) {
-    const day = (f) => `day ${Math.floor(f.at / 1440)}`;
-    const out = [];
-    for (const r of present) {
-        const list = factsOf(g, r.avatar);
-        if (list.length)
-            out.push(`What ${r.name} remembers: ${list.map(f => `(${day(f)}, ${placeName(g, w, f.place)}) ${factText(f, me)}`).join(' ')}`);
+    if (!present.length)
+        return [];
+    const selected = [];
+    const list = facts(g);
+    let remaining = 600;
+    for (let i = list.length - 1; i >= 0 && selected.length < 6 && remaining > 20; i--) {
+        const f = list[i], k = knowledgeOf(f);
+        if (f.at > nowAbs(g) || !present.every(r => knows(f, r.avatar)))
+            continue;
+        if (k.visibility === 'public' && f.place !== g.player.loc && !present.some(r => f.who.includes(r.avatar)))
+            continue;
+        const line = `(day ${Math.floor(f.at / 1440)}, ${placeName(g, w, f.place)}) ${factText(f, me)}`.replace(/\s+/g, ' ');
+        if (line.length > remaining && selected.length)
+            continue;
+        selected.unshift(line.length > remaining ? line.slice(0, remaining - 1) + '…' : line);
+        remaining -= line.length + 1;
     }
-    const shown = new Set(present.flatMap(r => factsOf(g, r.avatar).map(f => f.id)));
-    const here = factsAt(g, g.player.loc).filter(f => !shown.has(f.id));
-    if (here.length)
-        out.push(`Earlier in this place: ${here.map(f => `(${day(f)}) ${factText(f, me)}`).join(' ')}`);
-    return out;
+    if (!selected.length)
+        return [];
+    const owner = present.length === 1 ? present[0].name.slice(0, 48) + ' remembers' : 'Everyone here remembers';
+    return [`What ${owner}: ${selected.join(' ')}`];
 }
