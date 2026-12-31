@@ -216,6 +216,18 @@ Eligible NPCs also have Inhibition (higher means more reserved). Clothing comfor
 keywords suggest a baseline. Edit it directly or use the automatic value. Development is a persistent
 adjustment to that baseline. Meters do not grant consent or determine interaction outcomes.
 
+Under **World → World** (or **Home**) → **Adult content**, choose **Numbers and bars**
+(the default), **Descriptions only**, or **Hidden** for the player HUD and **Phone → People**
+profiles. NPC profiles show Drive only once learned. The editable values under **World → People**
+remain available. Display preferences never change interaction eligibility.
+
+**Include NPC meter descriptions in AI context** is a separate per-save switch, on by default.
+It adds short, qualitative cues for up to three eligible characters you have met, in a private
+one-on-one scene or when they have romantic interest or an established relationship. The cues
+include privacy and bystanders, omit the player's Lust and exact scores, and stay inside the
+existing **Intimate profiles** context budget. Turning this off leaves existing profile text
+and boundaries intact.
+
 ### Privacy and surroundings
 
 Open **World → Privacy** at the location or room to review or override its classification

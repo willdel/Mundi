@@ -398,12 +398,13 @@ ACT['meter-save']=el=>{
     if (![lust,base??0,learned].every(Number.isFinite) || lust<0 || lust>100 || (base??0)<0 || (base??0)>100 || Math.abs(learned)>100)
         return toast('Enter values within the shown ranges.', 'warn');
     configureMeters(c.g,c.w,who,lust,drive==='low'||drive==='average'||drive==='high'?drive:undefined,base,learned);
-    saveGame(); notify(); toast('Meters saved.', 'info');
+    saveGame(); refreshPrompt(); notify(); toast('Meters saved.', 'info');
 };
 ACT['meter-reset']=el=>{
     const g=game(), who=el.closest<HTMLElement>('[data-meter-owner]')?.dataset.meterOwner;
     if (!g || !who || !confirm('Reset these meters and any overrides for this person?')) return;
     delete cfg(g).adultMeters?.[who];
+    refreshPrompt();
     saveGame(); notify();
 };
 

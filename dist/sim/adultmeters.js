@@ -61,3 +61,7 @@ export function adjustMeters(g, w, who, change) {
     if (updated && who !== YOU && change.temporary !== undefined && Number.isFinite(change.temporary))
         updated.temporary = { amount: change.temporary, until: clock(g) + Math.max(0, change.minutes ?? 0) };
 }
+export const displayMode = (g) => cfg(g).meterDisplay ?? 'numeric';
+const band = (n) => Math.min(4, Math.floor(clamp(n) / 20));
+export const lustWord = (n) => ['very low', 'low', 'moderate', 'high', 'very high'][band(n)];
+export const inhibitionWord = (n) => ['very uninhibited', 'relaxed', 'moderately reserved', 'reserved', 'very reserved'][band(n)];

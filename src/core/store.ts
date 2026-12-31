@@ -172,6 +172,8 @@ export interface InteractionTerms { link?: string; cost?: number; minutes?: numb
 export interface Interaction { character?: CharacterRule; terms?: InteractionTerms; rules?: InteractionRules; label: string; category: string; image: string; template: string; enabled: boolean }
 export interface WorldCfg {
     privacy?: Record<string,{level?:PrivacyLevel;entry?:EntryAccess}>;
+    meterDisplay?: 'numeric'|'descriptive'|'hidden';
+    meterContext?: boolean;
     meterMinutes?: number;
     adultMeters?: Record<string, import('../sim/adultmeters.js').MeterAnchor>;
     interactionLibrary?: Interaction[];

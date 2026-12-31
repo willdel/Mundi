@@ -24,7 +24,7 @@ import { finalsResultHtml } from './campus.js';
 import { swapOf } from '../sim/playas.js';
 import { clockWaitHtml, clockWaitBtn, waitGoHtml } from './waitgo.js';
 import { game, esc, state, UI, settings, saveSettings, notify, nowAbs, clockMode, onPhone, toast, saveGame, residentsOf } from '../core/store.js';
-import { meters } from '../sim/adultmeters.js';
+import { meters, displayMode, lustWord } from '../sim/adultmeters.js';
 import { getWorld, activeStatuses, systemOn, type StatusDef, type WorldDef, type ActionDef, deviceLook, offScreenWork, isScenario, HOME_NEEDS, homeNeedsOn } from '../core/world.js';
 import { levelChip } from './rpgui.js';
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -108,9 +108,10 @@ function personaCard(g: Save, w: WorldDef) {
     const fName = rpgOf(w)?.focusName ?? 'Focus';
     const focusBar = sh ? (() => { const fv = Math.round((sh.focus / Math.max(1, focusMax(w, sh))) * 100); return `<div class="mh-bar ${fv <= 20 ? 'is-low' : ''}" data-stat="focus" data-word="${esc(`${sh.focus}/${focusMax(w, sh)}`)}" style="--c:#7b5cff;--v:${fv}">
                 <span class="mh-bar-ic">${icon('sparkles')}</span><span class="mh-bar-name">${esc(fName)}</span><span class="mh-bar-track"><i></i></span></div>`; })() : '';
-    const profile = meters(g,w);
+    const mode = displayMode(g);
+    const profile = mode==='hidden' ? undefined : meters(g,w);
     const lust = Math.round(profile?.lust ?? 0);
-    const lustBar = profile ? `<div class="mh-bar" data-stat="lust" data-word="Lust: ${lust}/100" style="--c:#e86895;--v:${lust}">
+    const lustBar = profile && mode==='descriptive' ? `<small class="mu-lust-word">Lust · ${lustWord(profile.lust)}</small>` : profile ? `<div class="mh-bar" data-stat="lust" data-word="Lust: ${lust}/100" style="--c:#e86895;--v:${lust}">
         <span class="mh-bar-ic">${icon('heart')}</span><span class="mh-bar-name">Lust</span><span class="mh-bar-track"><i></i></span></div>` : '';
     const bars = Number(!!profile) + shown.filter(isBar).length + (sh ? 1 : 0), rings = shown.length - shown.filter(isBar).length;
     const size = bars >= 3 || rings >= 6 ? 'is-tight' : bars === 2 || rings === 5 ? 'is-snug' : '';

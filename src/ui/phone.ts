@@ -69,6 +69,7 @@ import { setStatus, casualsOf, attracted, relOf, YOU } from '../sim/rel.js';
 import { ties } from '../sim/living.js';
 import { crushOn, canAsk, tierNo, romanceTier } from '../sim/romance.js';
 import { knownHtml } from './personui.js';
+import { contactMeters } from './contactmeters.js';
 import { PP, personTabs, feelingsNow, aboutHtml, memoriesHtml, circleHtml, notesHtml } from './personpage.js';
 import { nudgeAnswersHtml, theirStoryHtml } from './threadui.js';
 import { sharedLikes } from '../sim/private.js';
@@ -464,7 +465,7 @@ function personApp(g: Save, w: WorldDef) {
     const body = PP.tab === 'memories' ? memoriesHtml(g, w, a) : PP.tab === 'circle' ? circleHtml(g, w, a) : PP.tab === 'notes' ? notesHtml(g, w, a, knownHtml(g, w, a))
         : aboutHtml(g, w, a, now, `${plans}${theirStoryHtml(g, w, a)}${storylinesLink(g, w, a)}${referBtn(g, w, a)}`);
     return `${head(esc(contactName(g, r)), 'people')}<div class="mu-ph-body mu-pp">
-        <div class="mu-ph-profile"><img src="${esc(thumb(a))}" alt=""><b data-notr>${esc(r.name)}</b>${nicks(g)[a] ? `<small data-notr>${esc(T('inYourDevice', nicks(g)[a]))}</small>` : ''}<small>${relSubtitle(g, a)}</small>${relBar(a)}${tierHtml(g, w, a)}<small>${approvalWord(approvalOf(g, a))}</small>${feelingsNow(g, a)}</div>
+        <div class="mu-ph-profile"><img src="${esc(thumb(a))}" alt=""><b data-notr>${esc(r.name)}</b>${nicks(g)[a] ? `<small data-notr>${esc(T('inYourDevice', nicks(g)[a]))}</small>` : ''}<small>${relSubtitle(g, a)}</small>${relBar(a)}${tierHtml(g, w, a)}<small>${approvalWord(approvalOf(g, a))}</small>${feelingsNow(g, a)}${contactMeters(g,w,a)}</div>
         <div class="mu-pp-acts"><button class="mu-primary" data-act="ph-thread" data-who="${esc(a)}">${icon(LETTERS ? 'send' : 'chat')}<span>${T('writeMessage')}</span></button>
             ${partner ? '<p class="mu-ph-love">You are together.</p>' : quickCouple(g, P.who) ? `<button data-act="ph-partner">${icon('heart')}<span>Ask to be together</span></button>` : ''}</div>
         ${personTabs(g, w, a)}

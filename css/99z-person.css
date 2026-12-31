@@ -85,3 +85,8 @@
 #mundi-root .mu-pp-cllink span { flex: 1; min-width: 0; }
 #mundi-root .mu-pp-cllink small { opacity: .7; font-variant-numeric: tabular-nums; }
 #mundi-root .mu-pp-cllink .mu-pp-chev { font-style: normal; font-size: 18px; line-height: 1; opacity: .6; }
+
+#mundi-root .mu-contact-meters { display:grid; width:100%; gap:5px; margin-top:5px; }
+#mundi-root .mu-meter-row { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 6px; font-size:12px; }
+#mundi-root .mu-meter-row .mu-tierbar { flex:0 0 100%; }
+#mundi-root .mu-lust-word { font-size:12px; color:#f5aaca; }

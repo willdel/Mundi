@@ -396,6 +396,7 @@ ACT['meter-save'] = el => {
         return toast('Enter values within the shown ranges.', 'warn');
     configureMeters(c.g, c.w, who, lust, drive === 'low' || drive === 'average' || drive === 'high' ? drive : undefined, base, learned);
     saveGame();
+    refreshPrompt();
     notify();
     toast('Meters saved.', 'info');
 };
@@ -404,6 +405,7 @@ ACT['meter-reset'] = el => {
     if (!g || !who || !confirm('Reset these meters and any overrides for this person?'))
         return;
     delete cfg(g).adultMeters?.[who];
+    refreshPrompt();
     saveGame();
     notify();
 };

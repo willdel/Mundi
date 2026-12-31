@@ -66,3 +66,8 @@ export function adjustMeters(g:Save,w:WorldDef,who:string,change:{lust?:number; 
     if (updated && who!==YOU && change.temporary!==undefined && Number.isFinite(change.temporary))
         updated.temporary={amount:change.temporary,until:clock(g)+Math.max(0,change.minutes??0)};
 }
+
+export const displayMode = (g:Save) => cfg(g).meterDisplay ?? 'numeric';
+const band = (n:number) => Math.min(4,Math.floor(clamp(n)/20));
+export const lustWord = (n:number) => ['very low','low','moderate','high','very high'][band(n)];
+export const inhibitionWord = (n:number) => ['very uninhibited','relaxed','moderately reserved','reserved','very reserved'][band(n)];

@@ -91,6 +91,7 @@ import './photobooks.js';   // (photography) photobooks and their royalties
 import './letters.js';
 import './spread.js';   // opinions spread through friends (day by day)
 import './journey.js';
+import { meterContext } from './metercontext.js';
 import { systemOn, blockSystem, isScenario, SCENARIO_STARTS, type WorldDef } from '../core/world.js';
 import { lockedOutLine } from './bills.js';
 import { sceneLines } from './hooks.js';   // (C-7) the market's lines at a sale and at the van, and others
@@ -208,7 +209,7 @@ export function sceneBlocks(): Built[] {
         ties: [...factionLines(g, w, present), tiesLine(g, present), householdLine(g, w, present), colleaguesLine(g, w, present), feelingsLine(g, w, present), rivalsLine(g, w, present), (() => { const n = new Set(neighbors(g).map(r => r.avatar)); const near = present.filter(r => n.has(r.avatar)).map(r => r.name); return near.length && systemOn(w, 'neighbors') ? `Neighbors of {{user}} (they live in the same area): ${near.join(', ')}.` : ''; })()],
         romance: [romanceLine(g, met), addressLine(g, w, met), ...tierLines(g, w, met)],
         gender: [genderLine(g, w, present)],
-        intimate: [...intimate.lines, intimate.limits],
+        intimate: [...intimate.lines, pc.off.includes('intimate') ? '' : meterContext(g,w,present), intimate.limits],
         moments: [momentsLine(momentsFor(g, w, present)), wantsLine(g, w, present)],
         threads: [...threadLines(g, w, present), ...favorLines(g, present)],
         family: [familyLine(g, present)],
