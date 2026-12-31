@@ -48,8 +48,9 @@ import { ensureProfile } from '../sim/profiles.js';
 import { newPeopleBox } from './newpeople.js';
 import { chatTimeHtml } from './chattimeui.js';
 
-type Tab = 'memories' | 'privacy' | 'interactions' | 'uniforms' | 'encounters' | 'people' | 'homes' | 'house' | 'needs' | 'save' | 'lore' | 'ai' | 'rules';
-const TABS: [Tab, string][] = [['people', 'People'], ['homes', 'Households'], ['house', 'The house'], ['needs', 'Needs'], ['save', "Author's Note"], ['lore', 'Lorebooks'], ['ai', 'AI context'], ['memories', 'Memories'], ['rules', 'World'], ['privacy', 'Privacy'], ['interactions', 'Interactions'], ['uniforms', 'Work outfits'], ['encounters', 'Ecchi events']];
+import { circleTab } from './circletab.js';
+type Tab = 'circles' | 'memories' | 'privacy' | 'interactions' | 'uniforms' | 'encounters' | 'people' | 'homes' | 'house' | 'needs' | 'save' | 'lore' | 'ai' | 'rules';
+const TABS: [Tab, string][] = [['people', 'People'], ['circles', 'Social circles'], ['homes', 'Households'], ['house', 'The house'], ['needs', 'Needs'], ['save', "Author's Note"], ['lore', 'Lorebooks'], ['ai', 'AI context'], ['memories', 'Memories'], ['rules', 'World'], ['privacy', 'Privacy'], ['interactions', 'Interactions'], ['uniforms', 'Work outfits'], ['encounters', 'Ecchi events']];
 const WC = { tab: 'people' as Tab, adv: false, who: '', adding: false, q: '', lq: '', back: 'map' as string };
 
 const opt = (v: string, label: string, sel: boolean) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(label)}</option>`;
@@ -335,7 +336,7 @@ export function worldCfgHtml(): string {
     const g = game(); const w = g && getWorld(g.world);
     if (!g || !w) return '';
     if (WC.tab === 'encounters' && !adultOn(g)) WC.tab = 'rules';
-    const body = WC.tab === 'memories' ? memoryLibrary(g,w) : WC.tab === 'privacy' ? privacyTab(g,w) : WC.tab === 'interactions' ? interactionTab(g) : WC.tab === 'uniforms' ? workOutfitTab(g, w) : WC.tab === 'encounters' ? encounterEditor(g, w) : WC.tab === 'people' ? tabPeople(g, w) : WC.tab === 'homes' ? tabHouseholds(g, w) : WC.tab === 'house' ? tabHouse(w) : WC.tab === 'needs' ? tabNeeds(g, w) : WC.tab === 'ai' ? tabAiContext() : WC.tab === 'save' ? tabSave() : WC.tab === 'lore' ? tabLore(g) : tabRules(g, w);
+    const body = WC.tab === 'circles' ? circleTab(g,w) : WC.tab === 'memories' ? memoryLibrary(g,w) : WC.tab === 'privacy' ? privacyTab(g,w) : WC.tab === 'interactions' ? interactionTab(g) : WC.tab === 'uniforms' ? workOutfitTab(g, w) : WC.tab === 'encounters' ? encounterEditor(g, w) : WC.tab === 'people' ? tabPeople(g, w) : WC.tab === 'homes' ? tabHouseholds(g, w) : WC.tab === 'house' ? tabHouse(w) : WC.tab === 'needs' ? tabNeeds(g, w) : WC.tab === 'ai' ? tabAiContext() : WC.tab === 'save' ? tabSave() : WC.tab === 'lore' ? tabLore(g) : tabRules(g, w);
     return `<div class="mu-settings mu-worldcfg">
         <div class="mu-subhead"><button data-act="wc-back" data-sfx="back">← Back</button><h2>${isScenario(w) ? 'This Home' : 'This world'}</h2><small data-notr>${esc(currentEntry()?.title ?? w.name)}</small>
             <label class="mu-switch-row"><span>Advanced</span><span class="mu-xswitch"><input type="checkbox" class="mu-toggle" data-input="wc-adv" ${WC.adv ? 'checked' : ''}><i></i></span></label></div>

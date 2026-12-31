@@ -10,6 +10,7 @@
 // keeps pairs it didn't write from drifting together (E25).
 import type { Save, Resident } from '../core/store.js';
 import { systemOn, getWorld, isScenario, type WorldDef } from '../core/world.js';
+import { circleDay } from './circles.js';
 import { onHour, onDay } from './hooks.js';
 import { residents, whereNow, OUT } from './people.js';
 import { fr, ro, gain, lose, idOf, touch, statusOf, setStatus, partnersOf, casualsOf, couplePairs, casualPairs, directedAbove, attracted, PARTNER, YOU, type Status } from './rel.js';
@@ -277,6 +278,7 @@ function crushNews(g: Save): string[] {
 
 onHour.push((g, w) => { if (systemOn(w, 'relations')) timeTogether(g, w); return []; });
 onDay.push((g, w) => {
+    circleDay(g,w);
     if (!systemOn(w, 'relations') || !romanceOn(w)) return [];
     couplesFeel(g, w);
     return [...couplesForm(g, w), ...casualForm(g, w), ...casualEnd(g), ...crushNews(g)];

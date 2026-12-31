@@ -119,6 +119,7 @@ export interface Resident {
 export const residentsOf = (g: Save): Resident[] => Object.values(g.cast).filter(r => !r.onset);
 export const residentIds = (g: Save): string[] => Object.keys(g.cast).filter(a => !g.cast[a].onset);
 export interface Save {
+    socialCircles?: import('../sim/circles.js').CircleState;
     /** Per-avatar scene clothing. Absent follows the simulation, empty means usual clothes. */
     manualOutfits?: Record<string, string>;
     v: 1; world: string; lang: string; day: number; minutes: number; speed: number; asleep?: boolean;

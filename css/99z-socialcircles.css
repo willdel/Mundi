@@ -1,0 +1,7 @@
+#mundi-root .mu-sc { display:grid; gap:12px; min-width:0; overflow-wrap:anywhere; }
+#mundi-root .mu-sc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr)); gap:10px; }
+#mundi-root .mu-sc-grid .mu-field { display:grid; gap:4px; min-width:0; }
+#mundi-root .mu-sc :is(select,input:not([type=checkbox])) { min-width:0; width:100%; box-sizing:border-box; }
+#mundi-root .mu-sc-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+#mundi-root .mu-sc-row :is(h4,strong) { margin-right:auto; }
+#mundi-root .mu-sc small { color:var(--muted); line-height:1.45; }

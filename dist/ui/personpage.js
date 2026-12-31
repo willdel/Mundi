@@ -15,6 +15,7 @@ import { fr, statusOf, pastOf, PARTNER } from '../sim/rel.js';
 import { friendTier } from '../sim/romance.js';
 import { ties, TIE_TYPES } from '../sim/living.js';
 import { FAMILY_FLIP } from '../core/feel.js';
+import { visibleCircles, kinds } from '../sim/circles.js';
 import { memoriesOf } from './memoryeditor.js';
 export { memoryLibrary as memoriesHtml } from './memoryeditor.js';
 import { social, bondOf, giftsGiven, giftFit, keepsakeDef } from '../sim/social.js';
@@ -27,7 +28,7 @@ const FRIEND_AT = 30; // a Friend knows your week and where you go in your free 
 // The tabs, each with how many things it holds (Memories, Circle).
 export function personTabs(g, w, a) {
     const tab = (id, name, count = 0) => `<button class="${PP.tab === id ? 'is-on' : ''}" data-act="pp-tab" data-v="${id}" aria-pressed="${PP.tab === id}">${esc(name)}${count ? ` <small>${count}</small>` : ''}</button>`;
-    return `<nav class="mu-pp-tabs">${tab('about', 'About')}${tab('memories', 'Memories', memoriesOf(g, a).length)}${tab('circle', 'Circle', circleOf(g, w, a).length)}${tab('notes', 'Notes')}</nav>`;
+    return `<nav class="mu-pp-tabs">${tab('about', 'About')}${tab('memories', 'Memories', memoriesOf(g, a).length)}${tab('circle', 'Circle', circleOf(g, w, a).length + visibleCircles(g, a).length)}${tab('notes', 'Notes')}</nav>`;
 }
 // How they feel toward you for a while, with the days left ("Hurt · 3 days").
 export function feelingsNow(g, a) {
@@ -131,9 +132,10 @@ export function circleOf(g, w, a) {
 }
 export function circleHtml(g, w, a) {
     const list = circleOf(g, w, a);
+    const summary = visibleCircles(g, a).map(c => `<section class="mu-pp-sec"><strong data-notr>${esc(c.name)}</strong><small>${kinds[c.kind]} · ${c.private ? 'Private' : 'Public'}</small></section>`).join('');
     if (!list.length)
-        return '<p class="mu-muted mu-pp-empty">No one you know is close to them, as far as you can tell.</p>';
-    return `<div class="mu-ph-list mu-pp-circle">${list.map(t => `<button class="mu-ph-row is-${t.kind}" data-act="ph-person" data-who="${esc(t.avatar)}"><img src="${esc(thumb(t.avatar))}" alt="">
+        return summary || '<p class="mu-muted mu-pp-empty">No one you know is close to them, as far as you can tell.</p>';
+    return summary + `<div class="mu-ph-list mu-pp-circle">${list.map(t => `<button class="mu-ph-row is-${t.kind}" data-act="ph-person" data-who="${esc(t.avatar)}"><img src="${esc(thumb(t.avatar))}" alt="">
         <span><b data-notr>${esc(g.cast[t.avatar].name)}</b><small>${t.labels.map(l => `<span>${esc(l)}</span>`).join(' · ')}</small></span></button>`).join('')}</div>`;
 }
 /* ---------- Notes ---------- */

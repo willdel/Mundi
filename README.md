@@ -230,6 +230,39 @@ the same switch. **Intimate profiles** remains separate.
 background crowd and potential for entry even with Romance or adult content disabled.
 Both new blocks support custom templates using `{text}`, previews and the AI context budget.
 
+### Social circles
+
+Open **World → Social circles** to manage groups in the current save. Add a circle,
+choose its type and add members, including the player if desired. Characters can
+belong to multiple circles. A workplace or family label is manual for now.
+Creating or deleting a circle leaves individual relationships and memories intact.
+
+On the phone, **People → character → Circle** shows public groups and private groups
+you share with that character. **World → AI context → Social circles** can include
+up to two relevant circles in 200 characters total. Private groups require the player
+and all listeners to be active members. Membership alone never shares private facts.
+These features add no AI requests or SillyTavern group chats.
+
+**NPC autonomy** has two independent switches, both off by default. These settings
+save immediately. NPC relationships must be enabled in the world.
+
+- **Form friend groups** lets three NPCs who each meet the friendship threshold
+  toward both others form a private circle. Pairs already active together in a
+  friend group do not form another automatic circle together.
+- **Add mutual friends** lets a circle grow only if its own recruitment option is
+  enabled. NPC-created circles allow recruitment by default. A new member must
+  have mutual friendships with at least two active NPC members. Lower inclusiveness
+  can require more. Zero activity or inclusiveness stops recruitment.
+- By default Mundi checks every three game days, prioritizes recruitment and allows
+  one change per check. The starting threshold is 55, with caps of five NPC-created
+  circles and eight active members for automatic additions. Manual edits can exceed
+  these caps. The player is never automatically added.
+- Only active members count. Choose **Former** to prevent rejoining that circle
+  automatically. Removing a member entirely allows later recruitment.
+- Roles, affinity, participation, influence, closeness, gossip, confidentiality and
+  coordination are saved for later phases. Group messages, calls, outings and
+  automatic sharing of information are still planned.
+
 ### Personal knowledge
 
 **World → AI context → Personal knowledge** lets a character recall their birthday
