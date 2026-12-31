@@ -194,8 +194,7 @@ enabled, its **Scene** menu remains available in regular SillyTavern chats and s
 
 [Download Mundi Custom.json](https://raw.githubusercontent.com/willdel/Mundi/main/presets/Mundi%20Custom.json) · [View preset](presets/Mundi%20Custom.json)
 
-This optional preset lets Mundi supply the time, location and current cast. It disables the
-**Time and Date** header and encourages characters to take initiative while respecting what
+This optional preset lets Mundi supply the time, location and current cast. It encourages characters to take initiative while respecting what
 each person knows.
 
 1. Save the linked JSON file. If it opens in your browser, use **Save As**.
