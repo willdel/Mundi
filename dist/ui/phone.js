@@ -1182,8 +1182,7 @@ Object.assign(ACT, {
     'ph-thread': (el) => { if (el.dataset.nav === 'swap')
         NAV.mode = 'swap'; P.who = el.dataset.who; P.app = 'thread'; P.draft = ''; notify(); },
     'ph-person': (el) => { if (el.dataset.nav === 'swap')
-        NAV.mode = 'swap'; if (el.dataset.who !== P.who)
-        PP.more = false; if (el.dataset.tab)
+        NAV.mode = 'swap'; if (el.dataset.tab)
         PP.tab = 'about'; P.who = el.dataset.who; P.app = 'person'; notify(); },
     'ph-send': async () => {
         const g = game();

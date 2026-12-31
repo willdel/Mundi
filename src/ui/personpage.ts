@@ -1,7 +1,7 @@
 // A person's page on the phone, in tabs: About (where they are, their work and week, plans, their story), Memories
 // (what you went through together, from the facts), Circle (the people you know in their life) and Notes (your own
 // note about them, the gifts you gave, what you learned of them). Only what you could know: their week and free time
-// once you're friends, no crushes, no secret couples. Reads the engine, never moves a number; the phone draws the rest.
+// once you're friends, no crushes, no secret couples. The Memories tab also opens the player’s journal editor.
 import { esc, game, notify, saveGame, type Save, residentIds } from '../core/store.js';
 import { systemOn, isScenario, type WorldDef } from '../core/world.js';
 import { thumb } from '../st/bridge.js';
@@ -15,8 +15,8 @@ import { fr, statusOf, pastOf, PARTNER, type Status } from '../sim/rel.js';
 import { friendTier } from '../sim/romance.js';
 import { ties, TIE_TYPES } from '../sim/living.js';
 import { FAMILY_FLIP, type FamilyType } from '../core/feel.js';
-import { facts, type Fact } from '../sim/facts.js';
-import { factUi } from './journal.js';
+import { memoriesOf } from './memoryeditor.js';
+export { memoryLibrary as memoriesHtml } from './memoryeditor.js';
 import { social, bondOf, giftsGiven, giftFit, keepsakeDef, type GiftFit } from '../sim/social.js';
 import { activeFeelings } from '../sim/life.js';
 import { icon } from './icons.js';
@@ -24,7 +24,7 @@ import { ACT, INPUT } from './reg.js';
 import { itemIco } from './itempic.js';
 
 export type PersonTab = 'about' | 'memories' | 'circle' | 'notes';
-export const PP = { tab: 'about' as PersonTab, more: false };
+export const PP = { tab: 'about' as PersonTab };
 const FRIEND_AT = 30;   // a Friend knows your week and where you go in your free time (FRIEND_TIERS' Friend)
 
 // The tabs, each with how many things it holds (Memories, Circle).
@@ -76,24 +76,6 @@ export function aboutHtml(g: Save, w: WorldDef, a: string, now: string, rest: st
 }
 
 /* ---------- Memories ---------- */
-
-// What you went through with them (the facts about them, the ones they forgot too: you remember), newest first.
-const memoriesOf = (g: Save, a: string): Fact[] => facts(g).filter(f => f.who.includes(a)).sort((x, y) => y.at - x.at);
-const SHOWN = 30;
-export function memoriesHtml(g: Save, w: WorldDef, a: string): string {
-    const all = memoriesOf(g, a);
-    if (!all.length) return '<p class="mu-muted mu-pp-empty">Nothing remembered together yet. What you do with them shows here.</p>';
-    const list = PP.more ? all : all.slice(0, SHOWN);
-    const dayName = (d: number) => (d === g.day ? 'Today' : d === g.day - 1 ? 'Yesterday' : `${weekday(d)} · Day ${d}`);
-    let last = -1, out = '';
-    for (const f of list) {
-        const d = Math.floor(f.at / 1440);
-        if (d !== last) { out += `<li class="mu-pp-day">${esc(dayName(d))}</li>`; last = d; }
-        const where = f.place ? placeWord(g, w, f.place) : '';
-        out += `<li class="mu-pp-mem is-${esc(f.kind ?? 'event')}"><span>${esc(factUi(f))}</span><small>${esc(hm(f.at % 1440))}${where ? ` · <span data-notr>${esc(where)}</span>` : ''}</small></li>`;
-    }
-    return `<ol class="mu-pp-mems">${out}</ol>${all.length > list.length ? `<button class="mu-ghost" data-act="pp-more">${icon('down')}<span>${esc(`All ${all.length}`)}</span></button>` : ''}`;
-}
 
 /* ---------- Circle ---------- */
 
@@ -158,8 +140,7 @@ export function notesHtml(g: Save, w: WorldDef, a: string, known: string): strin
 }
 
 Object.assign(ACT, {
-    'pp-tab': (el) => { PP.tab = (['about', 'memories', 'circle', 'notes'] as PersonTab[]).find(t => t === el.dataset.v) ?? 'about'; PP.more = false; notify(); },
-    'pp-more': () => { PP.more = true; notify(); },
+    'pp-tab': (el) => { PP.tab = (['about', 'memories', 'circle', 'notes'] as PersonTab[]).find(t => t === el.dataset.v) ?? 'about'; notify(); },
 });
 Object.assign(INPUT, {
     'pp-note': (el) => { const g = game(); const a = el.dataset.who; if (!g || !a) return; const t = el.value; if (t.trim()) notesOf(g)[a] = t; else delete notesOf(g)[a]; saveGame(); },

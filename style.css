@@ -5240,6 +5240,20 @@ body.mundi-open #completion_prompt_manager_popup {
 #mundi-root .mu-log-row.is-error { border-left-color: var(--bad); }
 #mundi-root .mu-log-row b { font-size: 13px; }
 #mundi-root .mu-log-when, #mundi-root .mu-log-src { font-size: 11px; font-weight: 700; color: var(--muted); }
+/* Shared memory controls in the phone and World settings. */
+#mundi-root .mu-memory { display:grid; gap:10px; min-width:0; overflow-wrap:anywhere; }
+#mundi-root .mu-memory article { display:grid; gap:5px; border-top:1px solid var(--line); padding:10px 0 2px; }
+#mundi-root .mu-memory small { color:var(--muted); line-height:1.45; }
+#mundi-root .mu-memory label:not(.mu-check) { display:grid; gap:4px; min-width:0; }
+#mundi-root .mu-memory :is(input[type=search],select,textarea) { min-width:0; width:100%; box-sizing:border-box; }
+#mundi-root .mu-memory textarea { resize:vertical; min-height:96px; }
+#mundi-root .mu-mem-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr)); gap:8px; }
+#mundi-root .mu-mem-actions, #mundi-root .mu-mem-person { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+#mundi-root .mu-mem-actions strong { margin-right:auto; }
+#mundi-root .mu-mem-actions button { padding:6px 10px; font-size:13px; }
+#mundi-root .mu-mem-person b { flex:1 1 100px; }
+#mundi-root .mu-mem-person select { flex:1 1 120px; }
+#mundi-root .mu-memory [data-act="mem-delete"] { color:var(--bad,#ee8989); }
 /* Messages: a heart on their message, "Delivered" while they'll answer later, and the marks in the list (a question
    waiting for your answer, your message delivered). */
 #mundi-root .mu-ph-msg { position: relative; }

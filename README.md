@@ -303,6 +303,30 @@ one private, important quote of up to 140 characters. Group conversations and
 radial interactions are excluded. Turning capture off discards pending reviews.
 No additional AI calls are needed for interaction records, milestones or recall ranking.
 
+### Viewing and editing memories
+
+Open **World → Memories** to search all journal facts in the current save. The
+shortcut under **Author's Note** opens this same list. On the phone, open
+**People → character → Memories** to see records about that person and facts
+they learned as a participant, witness or later recipient. The character view can
+also show current personal facts and recent messages in a read-only section.
+
+- Choose **Add memory** to create a record at the current time and place. From a
+  character page, that character starts as a participant. From World, choose a
+  character under **Add someone**. Write the memory in plain text using names.
+- **Edit** changes one shared record. Set each person's role, visibility and
+  importance. A subject can still appear in the character list as unaware.
+  Personal and private facts stay with the listed people. Shared facts can feed
+  existing gossip rules. Public facts are normally recalled near the location or
+  subject. World facts are eligible everywhere.
+- **Pin** prioritizes the fact and prevents expiration. A pin still respects the
+  audience, the fact limit and the character budget. **Eligible** means a record
+  can be selected. Check **World → AI context** to see what was selected.
+- **Forget** excludes one character from recall. **Restore** reverses it.
+  **Delete for everyone** removes the journal fact after confirmation. Editing
+  or deleting a fact does not undo an action, change relationship scores, rewrite
+  existing chat messages or remove separate diary entries.
+
 ### Privacy and surroundings
 
 Open **World → Privacy** at the location or room to review or override its classification

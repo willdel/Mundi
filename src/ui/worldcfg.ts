@@ -23,11 +23,11 @@ import { addOldTie, pickLevel, friendLevelOf, romLevelOf } from '../sim/startfee
 import { ROM_START, FAMILY_FLIP, type FriendLevel, type RomLevel } from '../core/feel.js';
 import { freeSpots, WORK_PRESETS, workRules, presetShown, worldPreset, setPreset, setRule, resetRules, type WorkRules, type PresetId } from '../sim/work.js';
 import { refreshPrompt } from '../sim/prompt.js';
-import { facts } from '../sim/facts.js';
-import { factUi, stamp } from './journal.js';
+
+import { memoryLibrary } from './memoryeditor.js';
 import { applyGameLore } from '../sim/lore.js';
 import { icon } from './icons.js';
-import { weekday } from '../sim/time.js';
+
 import { LAST_TRAIN_RULES, lastTrainRule } from '../sim/transit.js';
 import { tabHouseholds } from './households.js';
 import { houseRoomsHtml } from './newgame.js';
@@ -48,8 +48,8 @@ import { ensureProfile } from '../sim/profiles.js';
 import { newPeopleBox } from './newpeople.js';
 import { chatTimeHtml } from './chattimeui.js';
 
-type Tab = 'privacy' | 'interactions' | 'uniforms' | 'encounters' | 'people' | 'homes' | 'house' | 'needs' | 'save' | 'lore' | 'ai' | 'rules';
-const TABS: [Tab, string][] = [['people', 'People'], ['homes', 'Households'], ['house', 'The house'], ['needs', 'Needs'], ['save', "Author's Note"], ['lore', 'Lorebooks'], ['ai', 'AI context'], ['rules', 'World'], ['privacy', 'Privacy'], ['interactions', 'Interactions'], ['uniforms', 'Work outfits'], ['encounters', 'Ecchi events']];
+type Tab = 'memories' | 'privacy' | 'interactions' | 'uniforms' | 'encounters' | 'people' | 'homes' | 'house' | 'needs' | 'save' | 'lore' | 'ai' | 'rules';
+const TABS: [Tab, string][] = [['people', 'People'], ['homes', 'Households'], ['house', 'The house'], ['needs', 'Needs'], ['save', "Author's Note"], ['lore', 'Lorebooks'], ['ai', 'AI context'], ['memories', 'Memories'], ['rules', 'World'], ['privacy', 'Privacy'], ['interactions', 'Interactions'], ['uniforms', 'Work outfits'], ['encounters', 'Ecchi events']];
 const WC = { tab: 'people' as Tab, adv: false, who: '', adding: false, q: '', lq: '', back: 'map' as string };
 
 const opt = (v: string, label: string, sel: boolean) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(label)}</option>`;
@@ -270,20 +270,7 @@ function tabSave(): string {
             <label class="mu-field"><span>Position</span><select data-input="wc-note-num" data-k="note_position">${AN_POS.map(([v, l]) => opt(String(v), l, Number(m.note_position ?? 1) === v)).join('')}</select></label>` : ''}
         <small class="mu-muted">The same Author's Note as in SillyTavern; it is saved with this chat.</small></section>
         ${WC.adv ? `
-        <section class="mu-wc-sec"><h4>Story memory</h4><p class="mu-muted">Facts the game noted as you played. The AI only gets those about the people in the scene and this place.</p>
-            ${memoryByDay()}</section>` : ''}`;
-}
-
-// Story memory, a day at a time (newest day first), like the diary. MEMDAYS: days opened or closed by hand.
-const MEMDAYS = new Map<number, boolean>();
-function memoryByDay(): string {
-    const g = game()!; const w = getWorld(g.world)!;
-    const list = facts(g).slice(-120);
-    if (!list.length) return '<p class="mu-muted">Nothing yet.</p>';
-    const days = [...new Set(list.map(f => Math.floor(f.at / 1440)))].sort((a, b) => b - a);
-    const open = (d: number) => (MEMDAYS.has(d) ? MEMDAYS.get(d)! : d === days[0]);
-    return days.map(d => `<div class="mu-wc-day"><button class="mu-ghost mu-wc-dayhead" data-act="wc-memday" data-d="${esc(d)}">${icon(open(d) ? 'up' : 'down')}<span>${esc(weekday(d))} · Day ${d}</span><small>${list.filter(f => Math.floor(f.at / 1440) === d).length}</small></button>
-        ${open(d) ? list.filter(f => Math.floor(f.at / 1440) === d).reverse().map(f => `<div class="mu-wc-recap"><span><small>${esc(stamp(g, w, f))}</small><p data-notr>${esc(factUi(f))}</p></span><button class="mu-ghost mu-ibtn" data-act="wc-fact-del" data-id="${esc(f.id)}" title="Forget this">${icon('trash')}</button></div>`).join('') : ''}</div>`).join('');
+        <button class="mu-ghost" data-act="wc-tab" data-tab="memories">Open story memories</button>` : ''}`;
 }
 
 /* ---------- lorebooks ---------- */
@@ -348,7 +335,7 @@ export function worldCfgHtml(): string {
     const g = game(); const w = g && getWorld(g.world);
     if (!g || !w) return '';
     if (WC.tab === 'encounters' && !adultOn(g)) WC.tab = 'rules';
-    const body = WC.tab === 'privacy' ? privacyTab(g,w) : WC.tab === 'interactions' ? interactionTab(g) : WC.tab === 'uniforms' ? workOutfitTab(g, w) : WC.tab === 'encounters' ? encounterEditor(g, w) : WC.tab === 'people' ? tabPeople(g, w) : WC.tab === 'homes' ? tabHouseholds(g, w) : WC.tab === 'house' ? tabHouse(w) : WC.tab === 'needs' ? tabNeeds(g, w) : WC.tab === 'ai' ? tabAiContext() : WC.tab === 'save' ? tabSave() : WC.tab === 'lore' ? tabLore(g) : tabRules(g, w);
+    const body = WC.tab === 'memories' ? memoryLibrary(g,w) : WC.tab === 'privacy' ? privacyTab(g,w) : WC.tab === 'interactions' ? interactionTab(g) : WC.tab === 'uniforms' ? workOutfitTab(g, w) : WC.tab === 'encounters' ? encounterEditor(g, w) : WC.tab === 'people' ? tabPeople(g, w) : WC.tab === 'homes' ? tabHouseholds(g, w) : WC.tab === 'house' ? tabHouse(w) : WC.tab === 'needs' ? tabNeeds(g, w) : WC.tab === 'ai' ? tabAiContext() : WC.tab === 'save' ? tabSave() : WC.tab === 'lore' ? tabLore(g) : tabRules(g, w);
     return `<div class="mu-settings mu-worldcfg">
         <div class="mu-subhead"><button data-act="wc-back" data-sfx="back">← Back</button><h2>${isScenario(w) ? 'This Home' : 'This world'}</h2><small data-notr>${esc(currentEntry()?.title ?? w.name)}</small>
             <label class="mu-switch-row"><span>Advanced</span><span class="mu-xswitch"><input type="checkbox" class="mu-toggle" data-input="wc-adv" ${WC.adv ? 'checked' : ''}><i></i></span></label></div>
@@ -492,7 +479,6 @@ Object.assign(ACT, {
     'wc-view': (el) => { const g = game(); if (g) openCreatorView(g.world, el.dataset.tab as any); },
     'open-world': () => { WC.back = state.view; state.view = 'worldcfg' as any; notify(); },
     'wc-back': () => { state.view = (WC.back === 'scene' ? 'scene' : 'map') as any; notify(); },
-    'wc-memday': (el) => { const d = Number(el.dataset.d); const g = game(); const newest = g ? Math.max(...facts(g).map(f => Math.floor(f.at / 1440))) : d; const cur = MEMDAYS.has(d) ? MEMDAYS.get(d)! : d === newest; MEMDAYS.set(d, !cur); notify(); },
     'wc-tab': (el) => { WC.tab = el.dataset.tab as Tab; notify(); },
     'wc-who': (el) => { WC.who = el.dataset.who!; notify(); },
     'wc-add-open': () => { WC.adding = true; WC.q = ''; notify(); },
@@ -524,7 +510,6 @@ Object.assign(ACT, {
         i >= 0 ? r.leisure.splice(i, 1) : r.leisure.push(id);
         await changed();
     },
-    'wc-fact-del': (el) => { const g = game(); if (!g) return; const l = facts(g); const i = l.findIndex(f => f.id === el.dataset.id); if (i >= 0) l.splice(i, 1); saveGame(); refreshPrompt(); notify(); },
     'wc-lore-main': async (el) => {
         const g = game(); if (!g) return;
         const n = el.dataset.name!; const l = (cfg(g).lore ??= []);

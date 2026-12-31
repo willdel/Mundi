@@ -32,7 +32,7 @@ onDay.push((g, w) => {
     // new legends from yesterday's great deeds
     const since = (g.day - 1) * 1440;
     for (const f of facts(g).filter(f => f.at >= since && canSpread(f) && LEGENDARY.test(f.t) && !list.some(l => l.id === f.id))) {
-        list.push({ id: f.id, deed: fill(f.t, f.a ?? [], f.u || personaName()), at: f.at, level: 0, regions: [regionOf(g, w, f.place)] });
+        list.push({ id: f.id, deed: f.edited ?? fill(f.t, f.a ?? [], f.u || personaName()), at: f.at, level: 0, regions: [regionOf(g, w, f.place)] });
     }
     // they travel and grow
     const towns = w.maps.filter(m => !w.maps.some(x => x.parent === m.id)).map(m => m.id);

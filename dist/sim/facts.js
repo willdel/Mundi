@@ -68,7 +68,7 @@ export function note(g, t, a = [], who = [], place = g.player.loc, kind = 'event
     // Match the people and their access as well as the event text.
     // the same thing twice in a row (two clicks) is one fact
     const last = list.at(-1);
-    if (last && last.place === place && last.kind === kind && last.u === f.u && !last.forgot?.length &&
+    if (kind !== 'manual' && last && !last.edited && !last.pinned && last.place === place && last.kind === kind && last.u === f.u && !last.forgot?.length &&
         importanceOf(last) === f.importance && last.t === f.t && f.at >= last.at && f.at - last.at < 30 &&
         JSON.stringify(last.a) === JSON.stringify(f.a) && JSON.stringify(last.who) === JSON.stringify(f.who) &&
         JSON.stringify(knowledgeOf(last)) === JSON.stringify(f.awareness))
@@ -81,7 +81,7 @@ export function note(g, t, a = [], who = [], place = g.player.loc, kind = 'event
 export const toldAs = (t) => (/\b(you|your|yours|yourself)\b/i.test(t) ? `(as {{user}} was told: "${t.trim()}")` : t);
 export const fill = (t, a = [], u = 'You') => t.replace(/\{u\}/g, u).replace(/\{(\d)\}/g, (_, n) => a[Number(n)] ?? '');
 // someone else (an earlier character you played) did it: their name, not yours
-export const factText = (f, u = 'You') => fill(f.t, f.a, f.u && f.u !== personaName() ? f.u : u);
+export const factText = (f, u = 'You') => f.edited ?? fill(f.t, f.a, f.u && f.u !== personaName() ? f.u : u);
 export const placeName = (g, w, id) => (id === playerHomeId ? 'home' : id === 'out' ? 'out of the house' : placeOf(g, w, id)?.name ?? id);
 // The journal retains the underlying event even after a character forgets it.
 export const factsOf = (g, avatar, n = 6) => facts(g).filter(f => knows(f, avatar)).slice(-n);
@@ -90,6 +90,17 @@ export function forgetFacts(g, avatar) {
     for (const f of facts(g))
         if (knows(f, avatar))
             (f.forgot ??= []).push(avatar);
+}
+// Pinning changes selection priority and expiry, never the audience or the budget.
+export function recallState(f, now, opt) {
+    if (f.at > now)
+        return 'Upcoming';
+    if (f.pinned)
+        return 'Pinned';
+    const level = importanceOf(f);
+    if (level === 'milestone')
+        return 'Permanent';
+    return now - f.at >= 1440 * (level === 'routine' ? opt.routineDays : opt.importantDays) ? 'Expired' : 'Eligible';
 }
 // The shared generation prompt is visible to every character, including strangers.
 // Select once for the entire scene, independent of the number of people present.
@@ -102,14 +113,15 @@ export function memoryLines(g, w, present, me, topic = "") {
     const ranked = [];
     for (const f of facts(g)) {
         const importance = importanceOf(f), age = (now - f.at) / 1440;
-        if (age < 0 || (importance !== 'milestone' && age >= (importance === 'routine' ? opt.routineDays : opt.importantDays)))
+        const state = recallState(f, now, opt);
+        if (state === 'Upcoming' || state === 'Expired')
             continue;
         if (!present.every(r => knows(f, r.avatar)))
             continue;
-        if (knowledgeOf(f).visibility === 'public' && f.place !== g.player.loc && !present.some(r => f.who.includes(r.avatar)))
+        if (!f.pinned && knowledgeOf(f).visibility === 'public' && f.place !== g.player.loc && !present.some(r => f.who.includes(r.avatar)))
             continue;
         const related = terms.size && factText(f, me).toLowerCase().match(/[\p{L}\p{N}]{4,}/gu)?.some(word => terms.has(word));
-        const score = (related ? 10 : 0) + (importance === 'milestone' ? 3 : importance === 'important' ? 2 : 0)
+        const score = (f.pinned ? 100 : 0) + (related ? 10 : 0) + (importance === 'milestone' ? 3 : importance === 'important' ? 2 : 0)
             + (f.place === g.player.loc ? 1 : 0) + 5 / (1 + age);
         ranked.push({ f, score });
     }

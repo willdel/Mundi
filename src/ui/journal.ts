@@ -16,7 +16,7 @@ import { ACT } from './reg.js';
 import { sceneHere } from '../sim/homerooms.js';
 
 // A fact as the player reads it, in the interface language.
-export const factUi = (f: Fact) => fill(tr(f.t), (f.a ?? []).map(x => tr(x)), tr('You'));
+export const factUi = (f: Fact) => f.edited ?? fill(tr(f.t), (f.a ?? []).map(x => tr(x)), tr('You'));
 export function stamp(g: Save, w: WorldDef, f: Fact) {
     const d = Math.floor(f.at / 1440);
     return `${tr(weekday(d))} · ${tr('Day')} ${d} · ${hm(f.at % 1440)} · ${tr(placeName(g, w, f.place))}`;

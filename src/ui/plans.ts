@@ -188,7 +188,7 @@ Object.assign(ACT, {
     'pc-open': async (el) => {
         const who = el.dataset.who!; const { P } = await import('./phone.js'), { PP } = await import('./personpage.js');
         if (P.open && P.app === 'person' && P.who === who) P.open = false;
-        else { P.open = true; P.app = 'person'; P.who = who; PP.tab = 'about'; PP.more = false; }
+        else { P.open = true; P.app = 'person'; P.who = who; PP.tab = 'about'; }
         notify();
     },
     // walking up to a stranger: your line in the scene, and they answer (their answer is what makes you know each other)

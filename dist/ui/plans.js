@@ -211,7 +211,6 @@ Object.assign(ACT, {
             P.app = 'person';
             P.who = who;
             PP.tab = 'about';
-            PP.more = false;
         }
         notify();
     },
