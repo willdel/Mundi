@@ -75,14 +75,15 @@ const RHYTHM = {
 };
 const DEFAULT_RHYTHM = { dawn: .1, morning: .6, afternoon: .7, evening: .7, night: .2 };
 // 0 (empty) .. 4 (packed). The people of the world who are there count, plus the passers-by of a place like it.
-export function crowdLevel(g, w, place) {
+export function crowdLevel(g, w, place, backgroundOnly = false) {
+    const residents = () => backgroundOnly ? 0 : presentAt(g, w, place).length;
     if (isHome(place))
-        return Math.min(1, presentAt(g, w, place).length);
+        return Math.min(1, residents());
     const p = w.places.find(x => x.id === place);
     if (!p)
         return 0;
     if (!openNow(g, w, place))
-        return Math.min(1, presentAt(g, w, place).length); // closed: only whoever is still there
+        return Math.min(1, residents()); // closed: only whoever is still there
     const part = partOf(w, g.minutes);
     const tags = p.tags?.length ? p.tags : [''];
     let rhythm = Math.max(...tags.map(t => (RHYTHM[t] ?? DEFAULT_RHYTHM)[part] ?? 0));
@@ -97,7 +98,7 @@ export function crowdLevel(g, w, place) {
     const r = regionDef(w, p.map);
     const mood = moodNow(g, w, p.map);
     const own = p.crowd; // a place can be quieter (0.5) or busier (1.5) than its kind
-    const score = rhythm * (r?.crowd ?? 1) * (own ?? 1) * (1 + mood / 400) * 3 + presentAt(g, w, place).length * 0.6;
+    const score = rhythm * (r?.crowd ?? 1) * (own ?? 1) * (1 + mood / 400) * 3 + residents() * 0.6;
     return clamp(Math.round(score), 0, 4);
 }
 export const crowdWord = (n) => CROWD[clamp(n, 0, 4)];

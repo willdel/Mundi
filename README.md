@@ -202,6 +202,29 @@ Eligible NPCs also have Inhibition (higher means more reserved). Clothing comfor
 keywords suggest a baseline. Edit it directly or use the automatic value. Development is a persistent
 adjustment to that baseline. Meters do not grant consent or determine interaction outcomes.
 
+### Privacy and surroundings
+
+Open **World → Privacy** at the location or room to review or override its classification
+for this save. **Automatic** clears that override. Bedrooms and bathrooms in homes default
+to Private, shared home spaces to Semi-private, and private venues to Private. Other places
+are Public or Crowded based on the current crowd and cast. Access defaults to Walk-ins
+possible. Marking a room Secluded supplies a condition for rules, without locking doors
+or changing NPC schedules.
+
+In **World → Interactions** and **World → Ecchi events**, choose allowed locations,
+bystanders and access under **Privacy and surroundings**. Empty groups allow any value.
+Selections within a group are alternatives. All configured groups must match.
+
+- **Alone together** excludes the player and selected character when counting bystanders.
+  Other people in the same room count even while you talk one-on-one. People elsewhere
+  in the building do not count.
+- **Only familiar bystanders** requires at least one other person, all met by the player.
+- **Strangers present** includes unmet bystanders, background crowds in public venues
+  and any location classified as Crowded.
+- For a private conversation, choose Private and Alone together. For a bathroom walk-in,
+  use Character enters, Bathroom and Walk-ins possible. The arriving NPC is the target,
+  so Alone together still works if nobody else is there.
+
 ### Employee work outfits
 
 Open **World → Work outfits** and save a comma-separated list for each job, such as

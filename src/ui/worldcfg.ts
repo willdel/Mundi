@@ -48,8 +48,8 @@ import { ensureProfile } from '../sim/profiles.js';
 import { newPeopleBox } from './newpeople.js';
 import { chatTimeHtml } from './chattimeui.js';
 
-type Tab = 'interactions' | 'uniforms' | 'encounters' | 'people' | 'homes' | 'house' | 'needs' | 'save' | 'lore' | 'ai' | 'rules';
-const TABS: [Tab, string][] = [['people', 'People'], ['homes', 'Households'], ['house', 'The house'], ['needs', 'Needs'], ['save', "Author's Note"], ['lore', 'Lorebooks'], ['ai', 'AI context'], ['rules', 'World'], ['interactions', 'Interactions'], ['uniforms', 'Work outfits'], ['encounters', 'Ecchi events']];
+type Tab = 'privacy' | 'interactions' | 'uniforms' | 'encounters' | 'people' | 'homes' | 'house' | 'needs' | 'save' | 'lore' | 'ai' | 'rules';
+const TABS: [Tab, string][] = [['people', 'People'], ['homes', 'Households'], ['house', 'The house'], ['needs', 'Needs'], ['save', "Author's Note"], ['lore', 'Lorebooks'], ['ai', 'AI context'], ['rules', 'World'], ['privacy', 'Privacy'], ['interactions', 'Interactions'], ['uniforms', 'Work outfits'], ['encounters', 'Ecchi events']];
 const WC = { tab: 'people' as Tab, adv: false, who: '', adding: false, q: '', lq: '', back: 'map' as string };
 
 const opt = (v: string, label: string, sel: boolean) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(label)}</option>`;
@@ -348,7 +348,7 @@ export function worldCfgHtml(): string {
     const g = game(); const w = g && getWorld(g.world);
     if (!g || !w) return '';
     if (WC.tab === 'encounters' && !adultOn(g)) WC.tab = 'rules';
-    const body = WC.tab === 'interactions' ? interactionTab(g) : WC.tab === 'uniforms' ? workOutfitTab(g, w) : WC.tab === 'encounters' ? encounterEditor(g, w) : WC.tab === 'people' ? tabPeople(g, w) : WC.tab === 'homes' ? tabHouseholds(g, w) : WC.tab === 'house' ? tabHouse(w) : WC.tab === 'needs' ? tabNeeds(g, w) : WC.tab === 'ai' ? tabAiContext() : WC.tab === 'save' ? tabSave() : WC.tab === 'lore' ? tabLore(g) : tabRules(g, w);
+    const body = WC.tab === 'privacy' ? privacyTab(g,w) : WC.tab === 'interactions' ? interactionTab(g) : WC.tab === 'uniforms' ? workOutfitTab(g, w) : WC.tab === 'encounters' ? encounterEditor(g, w) : WC.tab === 'people' ? tabPeople(g, w) : WC.tab === 'homes' ? tabHouseholds(g, w) : WC.tab === 'house' ? tabHouse(w) : WC.tab === 'needs' ? tabNeeds(g, w) : WC.tab === 'ai' ? tabAiContext() : WC.tab === 'save' ? tabSave() : WC.tab === 'lore' ? tabLore(g) : tabRules(g, w);
     return `<div class="mu-settings mu-worldcfg">
         <div class="mu-subhead"><button data-act="wc-back" data-sfx="back">← Back</button><h2>${isScenario(w) ? 'This Home' : 'This world'}</h2><small data-notr>${esc(currentEntry()?.title ?? w.name)}</small>
             <label class="mu-switch-row"><span>Advanced</span><span class="mu-xswitch"><input type="checkbox" class="mu-toggle" data-input="wc-adv" ${WC.adv ? 'checked' : ''}><i></i></span></label></div>
@@ -404,6 +404,34 @@ ACT['meter-reset']=el=>{
     const g=game(), who=el.closest<HTMLElement>('[data-meter-owner]')?.dataset.meterOwner;
     if (!g || !who || !confirm('Reset these meters and any overrides for this person?')) return;
     delete cfg(g).adultMeters?.[who];
+    saveGame(); notify();
+};
+
+import { levels, access, surroundings, privacyKey } from '../sim/privacy.js';
+
+function privacyTab(g:Save,w:WorldDef) {
+    const s=surroundings(g,w), key=privacyKey(g,w), saved=cfg(g).privacy?.[key];
+    const select=(field:'level'|'entry',options:Record<string,string>,fallback:string)=>
+        `<select data-input="wc-privacy" data-k="${field}" data-place="${esc(key)}"><option value="">Automatic · ${fallback}</option>
+        ${Object.entries(options).map(([id,label])=>`<option value="${id}" ${saved?.[field]===id?'selected':''}>${label}</option>`).join('')}</select>`;
+    return `<section class="mu-wc-sec"><h3>Privacy · ${esc(s.name)}</h3>
+    <p>${levels[s.level]} · ${access[s.entry]}</p>
+    <p>Characters in this room: ${s.people.length} · Background crowd: ${s.background?'Yes':'No'}</p>
+    <label class="mu-field">Location privacy ${select('level',levels,levels[s.automatic])}</label>
+    <label class="mu-field">Access ${select('entry',access,access.open)}</label>
+    <p>Changes apply to this location or room in this save. Choose Automatic to clear an override.</p>
+    <small>Private and semi-private spaces exclude background crowds but still count actual characters. Crowded always includes strangers. Access is a condition for interactions and events. Secluded does not lock doors or change NPC schedules.</small></section>`;
+}
+INPUT['wc-privacy']=el=>{
+    const c=ctxGW();
+    if (!c || el.dataset.place!==privacyKey(c.g,c.w)) return;
+    const key=el.dataset.place, field=el.dataset.k;
+    if (field!=='level' && field!=='entry') return;
+    const map=cfg(c.g).privacy??={};
+    const row=map[key]??={};
+    if (!el.value) delete row[field];
+    else if (Object.hasOwn(field==='level'?levels:access,el.value)) Object.assign(row,{[field]:el.value});
+    if (!row.level && !row.entry) delete map[key];
     saveGame(); notify();
 };
 

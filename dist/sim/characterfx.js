@@ -3,6 +3,7 @@ import { systemOn } from '../core/world.js';
 import { adjustMeters, meters } from './adultmeters.js';
 import { romanceBlocked } from './family.js';
 import { attraction, fr, gain, land, lose, ro, YOU } from './rel.js';
+import { levels, audiences, privacyMatches } from './privacy.js';
 export const limits = { minFriendship: 'Minimum Friendship', minRomance: 'Minimum Romance', minLust: 'Minimum NPC Lust', maxInhibition: 'Maximum Inhibition' };
 export const changes = { friendship: 'Friendship', romance: 'Romance', lust: 'NPC Lust', inhibition: 'NPC Inhibition', playerLust: 'Player Lust' };
 export const numbers = { ...limits, ...changes };
@@ -14,6 +15,20 @@ export function normalizeCharacterRule(raw) {
         throw Error('Invalid character settings.');
     const out = {};
     for (const [key, v] of Object.entries(raw)) {
+        if (key === 'privacy' || key === 'audience') {
+            const options = key === 'privacy' ? levels : audiences;
+            if (!Array.isArray(v) || v.some(id => typeof id !== 'string' || !Object.hasOwn(options, id)))
+                throw Error('Invalid surroundings.');
+            if (v.length)
+                Object.assign(out, { [key]: [...new Set(v)] });
+            continue;
+        }
+        if (key === 'entry') {
+            if (v !== 'open' && v !== 'secluded')
+                throw Error('Invalid access.');
+            out.entry = v;
+            continue;
+        }
         if (Object.hasOwn(switches, key)) {
             if (typeof v !== 'boolean')
                 throw Error('Invalid relationship option.');
@@ -35,6 +50,8 @@ export function characterEligible(g, w, a, p) {
     if (!p)
         return true;
     if (!g || !w || !g.cast[a] || a === YOU)
+        return false;
+    if (!privacyMatches(g, w, a, p))
         return false;
     if (p.minFriendship !== undefined && fr(g, a, YOU) < p.minFriendship)
         return false;
