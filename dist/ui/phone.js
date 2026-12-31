@@ -41,7 +41,8 @@ import { money, billsOf } from '../sim/needs.js';
 import { placeOf, homeAddress } from '../sim/places.js';
 import { whereNow, residents } from '../sim/people.js';
 import { breakNow } from '../sim/daylife.js';
-import { social, bondOf, bondLabel, isPartner, textOut, textBack, addBond, PARTNER_BOND } from '../sim/social.js';
+import { refreshPrompt } from '../sim/prompt.js';
+import { social, bondOf, bondLabel, isPartner, textOut, textBack, markRead, addBond, PARTNER_BOND } from '../sim/social.js';
 import { awayNow, answerLater, dueLater, waitingOn, heartTone, heartBackfired, HEART } from '../sim/texting.js';
 import { grudgeOf } from '../sim/grudges.js';
 import { planForm, calendarApp, plansBadge } from './plans.js';
@@ -1030,6 +1031,8 @@ export async function laterTick() {
     finally {
         laterBusy = false;
         saveGame();
+        if (game() === g)
+            refreshPrompt();
         notify();
     }
 }
@@ -1203,7 +1206,9 @@ Object.assign(ACT, {
                 notify();
                 // asking to meet: the plan rules answer; else they answer now, or later when they're free
                 const away = awayNow(g, w, g.cast[who]);
-                if (await askByText(g, w, who, text)) { /* answered, with the plan's toast */ }
+                if (await askByText(g, w, who, text)) {
+                    markRead(g, who);
+                }
                 else if (away)
                     answerLater(g, w, who, away);
                 else if (!await textBack(g, w, who))
@@ -1220,6 +1225,8 @@ Object.assign(ACT, {
         }
         P.typing = '';
         saveGame();
+        if (game() === g)
+            refreshPrompt();
         notify();
     },
     // a heart on their message, the first time: a little friendship, or (bad news, a worry, an apology…) a little

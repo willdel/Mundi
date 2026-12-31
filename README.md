@@ -231,6 +231,25 @@ the same switch. **Intimate profiles** remains separate.
 background crowd and potential for entry even with Romance or adult content disabled.
 Both new blocks support custom templates using `{text}`, previews and the AI context budget.
 
+### Personal knowledge
+
+**World → AI context → Personal knowledge** lets a character recall their birthday
+throughout the in-game day, even if you dismiss the reminder. The same block covers
+today's illness and life notifications, such as starting a new job. These facts follow
+the world's **Advice and life events** setting. Phone replies get the day's personal
+facts alongside their existing thread.
+
+In a one-on-one scene or a character interaction with just that NPC present, the block
+can include up to two messages from the last 24 game hours. A character can remember
+a message they sent or one they read. Notification greetings use the normal work and
+sleep delays without forcing a reply. Older outgoing messages with no read status
+stay out of the recap. Group scenes omit the entire block.
+
+Mundi limits this added context to **360 characters** before custom formatting.
+The scene context budget can still drop it. No extra AI request is needed.
+The toggle controls these additions only. Existing chat history and location memories
+are separate.
+
 ### Privacy and surroundings
 
 Open **World → Privacy** at the location or room to review or override its classification

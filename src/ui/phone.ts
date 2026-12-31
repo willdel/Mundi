@@ -42,7 +42,8 @@ import { money, billsOf } from '../sim/needs.js';
 import { placeOf, homeAddress } from '../sim/places.js';
 import { whereNow, residents } from '../sim/people.js';
 import { breakNow } from '../sim/daylife.js';
-import { social, bondOf, bondLabel, isPartner, textOut, textBack, addBond, PARTNER_BOND } from '../sim/social.js';
+import { refreshPrompt } from '../sim/prompt.js';
+import { social, bondOf, bondLabel, isPartner, textOut, textBack, markRead, addBond, PARTNER_BOND } from '../sim/social.js';
 import { awayNow, answerLater, dueLater, waitingOn, heartTone, heartBackfired, HEART } from '../sim/texting.js';
 import { grudgeOf } from '../sim/grudges.js';
 import { planForm, calendarApp, plansBadge } from './plans.js';
@@ -846,7 +847,7 @@ export async function laterTick() {
                 toast(lex(w, 'newMessage', g.cast[who]?.name ?? ''), 'info');
             }
         }
-    } finally { laterBusy = false; saveGame(); notify(); }
+    } finally { laterBusy = false; saveGame(); if (game()===g) refreshPrompt(); notify(); }
 }
 
 export function phoneHtml(): string {
@@ -970,14 +971,14 @@ Object.assign(ACT, {
                 textOut(g, who, text); P.typing = who; notify();
                 // asking to meet: the plan rules answer; else they answer now, or later when they're free
                 const away = awayNow(g, w, g.cast[who]);
-                if (await askByText(g, w, who, text)) { /* answered, with the plan's toast */ }
+                if (await askByText(g, w, who, text)) { markRead(g,who); }
                 else if (away) answerLater(g, w, who, away);
                 else if (!await textBack(g, w, who)) toast('No answer (is the AI connected?).', 'warn');
             }
             const last = social(g).threads[who]?.at(-1);
             if (last && !last.me && !(P.open && P.app === 'thread' && P.who === who)) { social(g).unread[who] = (social(g).unread[who] ?? 0) + 1; toast(lex(getWorld(g.world), 'newMessage', g.cast[who]?.name ?? ''), 'info'); }
         } catch (e: any) { toast(String(e?.message ?? e), 'error'); }
-        P.typing = ''; saveGame(); notify();
+        P.typing = ''; saveGame(); if (game()===g) refreshPrompt(); notify();
     },
     // a heart on their message, the first time: a little friendship, or (bad news, a worry, an apology…) a little
     // lost and their answer. Taking it back undoes nothing; giving it again does nothing more.

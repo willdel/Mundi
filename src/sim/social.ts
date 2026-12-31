@@ -24,7 +24,8 @@ import { onKeepsake } from './hooks.js';
 import { sceneHere } from './homerooms.js';
 import { jobDef, shiftOn } from './work.js';
 
-export interface Text { me: boolean; text: string; at: number; heart?: boolean; liked?: boolean; tone?: 'ok' | 'wrong' }   // heart: you hearted their message (liked: what it did was done; tone: how a heart lands on it, sim/texting.ts)
+import { personalFacts, personalOn, type PersonalNotice } from './knowledge.js';
+export interface Text { readAt?: number; persona?: string; me: boolean; text: string; at: number; heart?: boolean; liked?: boolean; tone?: 'ok' | 'wrong' }   // heart: you hearted their message (liked: what it did was done; tone: how a heart lands on it, sim/texting.ts)
 // A plan with you: she goes to `place` from `from` to `to`. "come" plans are "come over to where I am now".
 // (photography) `shoot`: the subject of a photo brief comes to the shoot's place at the time set (sim/assignments.ts).
 // (adult industry) `set`: someone in a title's cast comes to the set at the call time (sim/onset.ts).
@@ -34,6 +35,8 @@ export interface Appointment { id: string; avatar: string; place: string; from: 
 export interface Companion { avatar: string; until: number }
 // (Friendship toward you, the old `bond`, and the partner list live in the relationships store, sim/rel.ts.)
 export interface Social {
+    solo?: string;
+    personalNotices?: Record<string,Partial<Record<PersonalNotice['kind'],PersonalNotice>>>;
     threads: Record<string, Text[]>;
     unread: Record<string, number>;
     appts: Appointment[];
@@ -324,7 +327,8 @@ function textTranscript(g: Save, w: WorldDef, r: Resident, note = ''): string {
         `[They are ${letters ? 'writing letters' : 'texting'}, not together. ${r.name} talks about their own day (what they are doing, how they feel, what they will do today) and answers what ${me} wrote. ${r.name} does not know where ${me} is or what ${me} is doing unless ${me} said it in these messages (never guess it, never mention ${me}'s place or home on their own), and does not keep repeating plans they already agreed on, unless ${me} brings them up.]`,
         `[${r.name}: ${about}${c?.personality ? ` Personality: ${String(c.personality).replace(/\s+/g, ' ').slice(0, 300)}` : ''}]`,
         `[Each ${letters ? 'letter' : 'message'} is short (one to three sentences), ${aiVoice(w)}, written in ${aiLangName(g.lang)}, and answers the ${letters ? 'letter' : 'message'} right before it.]`,
-        ...thread.slice(-14).map(t => `${t.me ? me : r.name}: ${t.text.replace(/\s+/g, ' ')}`),
+        ...[personalOn() && personalFacts(g,w,r)].filter(Boolean),
+        ...thread.filter(t=>(!t.persona || t.persona===me) && (!t.me || t.readAt==null || t.readAt<=nowAbs(g))).slice(-14).map(t => `${t.me ? me : r.name}: ${t.text.replace(/\s+/g, ' ')}`),
         ...(note ? [`[${note}]`] : []),
     ].join('\n');
 }
@@ -338,16 +342,26 @@ function nowDoing(g: Save, w: WorldDef, r: Resident): string {
 /** Your message, sent: in the conversation, and what texting does for the friendship (paced). False for no one. */
 export function textOut(g: Save, avatar: string, text: string): boolean {
     if (!g.cast[avatar]) return false;
-    (social(g).threads[avatar] ??= []).push({ me: true, text, at: nowAbs(g) });
+    (social(g).threads[avatar] ??= []).push({ me: true, text, at: nowAbs(g), persona:personaName() });
     addBond(g, avatar, 2); touch(g, avatar); sawYou(g, avatar);
     (((g as any).post ??= { queue: [], contact: {} }).contact)[avatar] = g.day;   // keeping in touch (letters from afar)
     return true;
 }
-/** Their answer to the conversation so far (now, or later when they're free: sim/texting.ts). '' without the AI. */
+// Mark only player messages with an explicit pending read, including interrupted threads.
+export function markRead(g:Save, avatar:string) {
+    const thread=social(g).threads[avatar]??[];
+    for (let i=thread.length-1;i>=0;i--) {
+        const m=thread[i];
+        if (m.at<nowAbs(g)-1440) break;
+        if (m.me && m.persona===personaName() && m.readAt==null) m.readAt=nowAbs(g);
+    }
+}
+/** Their answer to the conversation so far (now, or later when free). */
 export async function textBack(g: Save, w: WorldDef, avatar: string): Promise<string> {
     const r = g.cast[avatar]; if (!r) return '';
+    markRead(g,avatar);
     const reply = await sayLine(textTranscript(g, w, r), r.name, [r.name, personaName()], 320, 120, 'now');
-    if (reply) (social(g).threads[avatar] ??= []).push({ me: false, text: reply, at: nowAbs(g) });
+    if (reply) (social(g).threads[avatar] ??= []).push({ me: false, persona:personaName(), text: reply, at: nowAbs(g) });
     return reply;
 }
 
@@ -358,10 +372,10 @@ export async function textFrom(g: Save, w: WorldDef, avatar: string, note: strin
     const r = g.cast[avatar];
     if (!r) return '';
     const t = (s.threads[avatar] ??= []);
-    if (mine) { mine = await translateTo(mine); t.push({ me: true, text: mine, at: nowAbs(g) }); notify(); }   // your message shows right away (in the chat's language)
+    if (mine) { mine = await translateTo(mine); t.push({ me: true, readAt:nowAbs(g), persona:personaName(), text: mine, at: nowAbs(g) }); notify(); }   // your message shows right away (in the chat's language)
     let reply = '';
     if (UI().aiTexts !== false) { try { reply = await sayLine(textTranscript(g, w, r, note), r.name, [r.name, personaName()], 320, 120, 'now'); } catch { /* offline */ } }   // off (This world → AI context): the ready-made reply
-    t.push({ me: false, text: reply || fallback, at: nowAbs(g) });
+    t.push({ me: false, persona:personaName(), text: reply || fallback, at: nowAbs(g) });
     return reply || fallback;
 }
 

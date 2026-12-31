@@ -23,6 +23,7 @@ import { usualPay } from './needs.js';
 import { onKeepsake } from './hooks.js';
 import { sceneHere } from './homerooms.js';
 import { jobDef, shiftOn } from './work.js';
+import { personalFacts, personalOn } from './knowledge.js';
 export function social(g) {
     const s = (g.social ??= {});
     s.threads ??= {};
@@ -337,7 +338,8 @@ function textTranscript(g, w, r, note = '') {
         `[They are ${letters ? 'writing letters' : 'texting'}, not together. ${r.name} talks about their own day (what they are doing, how they feel, what they will do today) and answers what ${me} wrote. ${r.name} does not know where ${me} is or what ${me} is doing unless ${me} said it in these messages (never guess it, never mention ${me}'s place or home on their own), and does not keep repeating plans they already agreed on, unless ${me} brings them up.]`,
         `[${r.name}: ${about}${c?.personality ? ` Personality: ${String(c.personality).replace(/\s+/g, ' ').slice(0, 300)}` : ''}]`,
         `[Each ${letters ? 'letter' : 'message'} is short (one to three sentences), ${aiVoice(w)}, written in ${aiLangName(g.lang)}, and answers the ${letters ? 'letter' : 'message'} right before it.]`,
-        ...thread.slice(-14).map(t => `${t.me ? me : r.name}: ${t.text.replace(/\s+/g, ' ')}`),
+        ...[personalOn() && personalFacts(g, w, r)].filter(Boolean),
+        ...thread.filter(t => (!t.persona || t.persona === me) && (!t.me || t.readAt == null || t.readAt <= nowAbs(g))).slice(-14).map(t => `${t.me ? me : r.name}: ${t.text.replace(/\s+/g, ' ')}`),
         ...(note ? [`[${note}]`] : []),
     ].join('\n');
 }
@@ -351,21 +353,33 @@ function nowDoing(g, w, r) {
 export function textOut(g, avatar, text) {
     if (!g.cast[avatar])
         return false;
-    (social(g).threads[avatar] ??= []).push({ me: true, text, at: nowAbs(g) });
+    (social(g).threads[avatar] ??= []).push({ me: true, text, at: nowAbs(g), persona: personaName() });
     addBond(g, avatar, 2);
     touch(g, avatar);
     sawYou(g, avatar);
     ((g.post ??= { queue: [], contact: {} }).contact)[avatar] = g.day; // keeping in touch (letters from afar)
     return true;
 }
-/** Their answer to the conversation so far (now, or later when they're free: sim/texting.ts). '' without the AI. */
+// Mark only player messages with an explicit pending read, including interrupted threads.
+export function markRead(g, avatar) {
+    const thread = social(g).threads[avatar] ?? [];
+    for (let i = thread.length - 1; i >= 0; i--) {
+        const m = thread[i];
+        if (m.at < nowAbs(g) - 1440)
+            break;
+        if (m.me && m.persona === personaName() && m.readAt == null)
+            m.readAt = nowAbs(g);
+    }
+}
+/** Their answer to the conversation so far (now, or later when free). */
 export async function textBack(g, w, avatar) {
     const r = g.cast[avatar];
     if (!r)
         return '';
+    markRead(g, avatar);
     const reply = await sayLine(textTranscript(g, w, r), r.name, [r.name, personaName()], 320, 120, 'now');
     if (reply)
-        (social(g).threads[avatar] ??= []).push({ me: false, text: reply, at: nowAbs(g) });
+        (social(g).threads[avatar] ??= []).push({ me: false, persona: personaName(), text: reply, at: nowAbs(g) });
     return reply;
 }
 // She texts you (an answer to an invitation, or on her own), following `note` (what she must convey).
@@ -378,7 +392,7 @@ export async function textFrom(g, w, avatar, note, fallback, mine = '') {
     const t = (s.threads[avatar] ??= []);
     if (mine) {
         mine = await translateTo(mine);
-        t.push({ me: true, text: mine, at: nowAbs(g) });
+        t.push({ me: true, readAt: nowAbs(g), persona: personaName(), text: mine, at: nowAbs(g) });
         notify();
     } // your message shows right away (in the chat's language)
     let reply = '';
@@ -388,7 +402,7 @@ export async function textFrom(g, w, avatar, note, fallback, mine = '') {
         }
         catch { /* offline */ }
     } // off (This world → AI context): the ready-made reply
-    t.push({ me: false, text: reply || fallback, at: nowAbs(g) });
+    t.push({ me: false, persona: personaName(), text: reply || fallback, at: nowAbs(g) });
     return reply || fallback;
 }
 // A line for the AI about the people in the scene and how close they are to the player.

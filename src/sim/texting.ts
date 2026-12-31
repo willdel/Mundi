@@ -76,6 +76,10 @@ export function awayNow(g: Save, w: WorldDef, r: Resident): Away | '' {
     if (isWorking(g, w, r, t) && !breakNow(g, w, r)) return 'work';
     return '';
 }
+export function nextReadAt(g:Save,w:WorldDef,r:Resident,why:Away|'') {
+    if (!why) return nowAbs(g);
+    return why==='work' ? Math.min(freeAt(g,w,r),nowAbs(g)+AT_WORK_WAIT) : freeAt(g,w,r);
+}
 // The first half hour they're free (within a day).
 function freeAt(g: Save, w: WorldDef, r: Resident): number {
     const now = nowAbs(g);
@@ -87,7 +91,7 @@ function freeAt(g: Save, w: WorldDef, r: Resident): number {
 export function answerLater(g: Save, w: WorldDef, avatar: string, why: Away): Later | null {
     const r = g.cast[avatar]; if (!r) return null;
     const was = waitingOn(g, avatar); if (was) return was;
-    const at = why === 'work' ? Math.min(freeAt(g, w, r), nowAbs(g) + AT_WORK_WAIT) : freeAt(g, w, r);
+    const at = nextReadAt(g,w,r,why);
     const l: Later = { who: avatar, at, why };
     laterOf(g).push(l);
     return l;

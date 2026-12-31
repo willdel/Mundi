@@ -76,6 +76,11 @@ export function awayNow(g, w, r) {
         return 'work';
     return '';
 }
+export function nextReadAt(g, w, r, why) {
+    if (!why)
+        return nowAbs(g);
+    return why === 'work' ? Math.min(freeAt(g, w, r), nowAbs(g) + AT_WORK_WAIT) : freeAt(g, w, r);
+}
 // The first half hour they're free (within a day).
 function freeAt(g, w, r) {
     const now = nowAbs(g);
@@ -93,7 +98,7 @@ export function answerLater(g, w, avatar, why) {
     const was = waitingOn(g, avatar);
     if (was)
         return was;
-    const at = why === 'work' ? Math.min(freeAt(g, w, r), nowAbs(g) + AT_WORK_WAIT) : freeAt(g, w, r);
+    const at = nextReadAt(g, w, r, why);
     const l = { who: avatar, at, why };
     laterOf(g).push(l);
     return l;

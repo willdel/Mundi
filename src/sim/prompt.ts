@@ -19,6 +19,7 @@ import { partyLine as houseLine } from './houseparty.js';
 import { feelings } from './needs.js';
 import { planLines, busyLine, fixLines } from './plans.js';
 import { visitorLine } from './visitors.js';
+import { personalContext } from './knowledge.js';
 import { memoryLines } from './facts.js';
 import { diaryLines } from './diary.js';
 import { tiesLine, householdLine, colleaguesLine } from './living.js';
@@ -109,6 +110,7 @@ export const BLOCKS: Block[] = [
     { id: 'privacy', name: 'Privacy and surroundings', desc: 'Current privacy level, other people, background crowds and whether someone could enter. Applies to ordinary conversations too.', cut: 8 },
     { id: 'around', name: 'Who is around', desc: 'How the world\'s own people here look and sound, and the staff, regulars and passers-by the AI may describe in the background (in worlds that have them).', cut: 7 },
     { id: 'world', name: 'The mood around', desc: 'How busy it is here, the public mood and tension of the region, and its prices.', cut: 4 },
+    { id: 'personalKnowledge', name: 'Personal knowledge', desc: 'Today’s birthday and life events plus up to two recent messages in one-on-one scenes. Also enables personal facts in phone replies and recall in interaction requests.', cut: 12 },
     { id: 'memories', name: 'Memories', desc: 'What the people here remember about you, and what happened earlier in this place.', cut: 9 },
     { id: 'plans', name: 'Plans', desc: 'Plans you made with the people here.', cut: 8 },
     { id: 'focus', name: 'Scene focus', desc: 'Why you are here: a date, a meet-up, someone who came along.', cut: 8 },
@@ -201,6 +203,7 @@ export function sceneBlocks(): Built[] {
         // only the people in this scene and this place: nobody else's memories, nobody else's whereabouts
         world: [worldLine(g, w), festivalLine(g, w), realmLine(g, w), skiesLine(g, w), ...legendLines(g, w)],
         diary: diaryLines(g),
+        personalKnowledge: [personalContext(g,w,present,personaName())],
         memories: [...memoryLines(g, w, met, personaName()), ...placeMemoryLines(g, w, present)],
         plans: [...fixLines(g, present), ...planLines(g, present, w), busyLine(g, w, present), visitorLine(g, w, present)],
         language: languageLines(g, w, present),

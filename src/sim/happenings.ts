@@ -16,7 +16,8 @@ import { partnersOf, setStatus, fr, ro, gain, lose, attracted } from './rel.js';
 import { shutOut, CRUSH } from './romance.js';
 import { familyBlocked } from './family.js';
 
-const H = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
+import { calendarHash as H, isBirthday } from './knowledge.js';
+import { awayNow, nextReadAt } from './texting.js';
 const rnd = (g: Save, salt: string) => H(`${g.world}|${g.day}|${g.minutes}|${salt}`);
 const dayRnd = (g: Save, salt: string) => H(`${g.world}|${g.day}|${salt}`);
 
@@ -258,12 +259,11 @@ const approveBy = (g: Save, avatar: string, v: number) => { const l = ((g as any
 export function lifeMoment(g: Save, w: WorldDef, avatar: string, text: string, tone: 'good' | 'bad') {
     const r = g.cast[avatar];
     if (!r || !r.met || !systemOn(w, 'consults') || bondOf(g, avatar) < KNOWN_BOND) return;
+    rememberNotice(g,avatar,'life',text);
     push(g, { kind: 'life', avatar, text, choices: tone === 'good' ? [['msg', 'Congratulate them'], ['later', 'Later']] : [['msg', 'Comfort them'], ['later', 'Later']], data: { tone } });
 }
 // Everyone has a birthday (the same day each year of the world: a season-long year of 4 seasons).
-export const birthdayOf = (g: Save, avatar: string) => Math.floor(H(`${g.world}|bday|${avatar}`) * yearDays(g));
-const yearDays = (g: Save) => 4 * Math.max(1, Math.round((g as any).cfg?.seasonDays ?? 14));
-export const isBirthday = (g: Save, avatar: string, day = g.day) => ((day - 1) % yearDays(g)) === birthdayOf(g, avatar);
+export { birthdayOf, isBirthday } from './knowledge.js';
 function momentsDay(g: Save, w: WorldDef): string[] {
     const out: string[] = [];
     if (!systemOn(w, 'consults')) return out;
@@ -278,7 +278,13 @@ function momentsDay(g: Save, w: WorldDef): string[] {
 export function sickMoment(g: Save, w: WorldDef, r: Resident) {
     if (!r.met || !systemOn(w, 'consults') || bondOf(g, r.avatar) < FRIEND_BOND || L(g).hap[`sick|${r.avatar}`] === g.day) return;
     L(g).hap[`sick|${r.avatar}`] = g.day;
+    rememberNotice(g,r.avatar,'sick',r.name+' is sick today.');
     push(g, { kind: 'sick', avatar: r.avatar, text: `${r.name} is home sick today.`, choices: [['msg', 'Send get-well wishes'], ['later', 'Not now']] });
+}
+
+function rememberNotice(g:Save,avatar:string,kind:'life'|'sick',text:string) {
+    const records=social(g).personalNotices??={};
+    (records[avatar]??={})[kind]={at:nowAbs(g),kind,text};
 }
 
 /* ---------- your answer ---------- */
@@ -307,6 +313,9 @@ export function answer(g: Save, w: WorldDef, id: string, choice: string): string
         case 'life': case 'birthday': case 'sick':
             if (choice !== 'msg') { if (h.kind === 'birthday' && bondOf(g, r.avatar) >= 60) bump(g, r.avatar, -2); return ''; }
             say(g, r.avatar, h.kind === 'birthday' ? 'Happy birthday! 🎉' : h.kind === 'sick' ? 'Get well soon!' : h.data?.tone === 'good' ? 'Congratulations! So happy for you!' : 'I\'m so sorry. I\'m here if you need me.', true);
+            const greeting=social(g).threads[r.avatar].at(-1)!;
+            greeting.persona=personaName();
+            greeting.readAt=nextReadAt(g,w,r,awayNow(g,w,r));
             bump(g, r.avatar, 3);
             return `You wrote to ${r.name}.`;
     }

@@ -1,5 +1,7 @@
 import { adultOn, nowAbs } from '../core/store.js';
-import { charOf, me, quiet } from '../st/bridge.js';
+import { personalContext, personalOn } from '../sim/knowledge.js';
+import { sceneHere } from '../sim/homerooms.js';
+import { charOf, me, quiet, personaName } from '../st/bridge.js';
 import { fr, ro, statusOf, relOf, idOf, YOU } from '../sim/rel.js';
 import { privacyKey, privacyContext } from '../sim/privacy.js';
 import { currentRoom } from '../sim/roomtypes.js';
@@ -15,7 +17,10 @@ export async function decide(g, w, who, a, text) {
     const expand = (s = '') => s.replaceAll('{{user}}', () => player).replaceAll('{{char}}', () => name).replaceAll('{character}', () => name);
     const adult = adultOn(g) && !isMinor(g, who) && !isMinor(g, YOU);
     const preferences = adult ? relOf(g).people[idOf(g, who)]?.intimate : undefined;
+    const present = sceneHere(g, w);
+    const knowledge = personalOn() && present.length === 1 && present[0].avatar === who ? personalContext(g, w, present, personaName()) : '';
     const prompt = JSON.stringify({
+        knowledge: knowledge || undefined,
         character: name, player, description: expand(card?.description), personality: expand(card?.personality),
         location: placeOf(g, w, g.player.loc)?.name ?? g.player.loc, room: currentRoom(g, w)?.name,
         privacy: privacyContext(g, w), friendship: fr(g, who, YOU), romance: ro(g, who, YOU), relationship: statusOf(g, who, YOU),
