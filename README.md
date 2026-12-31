@@ -190,6 +190,20 @@ choose an outfit, show an event or start an interaction. These controls work in 
 [VN NPC Sprites](https://github.com/willdel/sillytavern-vn-npc-sprites). If you keep that extension
 enabled, its **Scene** menu remains available in regular SillyTavern chats and stays hidden inside Mundi.
 
+### Mundi Custom chat completion preset
+
+[Download Mundi Custom.json](https://raw.githubusercontent.com/willdel/Mundi/main/presets/Mundi%20Custom.json) · [View preset](presets/Mundi%20Custom.json)
+
+This optional preset lets Mundi supply the time, location and current cast. It disables the
+**Time and Date** header and encourages characters to take initiative while respecting what
+each person knows.
+
+1. Save the linked JSON file. If it opens in your browser, use **Save As**.
+2. In SillyTavern’s **AI Response Configuration**, import the file as a Chat Completion
+   preset and select **Mundi Custom**.
+3. Adjust the context and response limits for your model. The preset defaults to 957,561
+   context tokens and 8,000 response tokens.
+
 ### Lust and Inhibition
 
 With adult content enabled, **World → People** lets you edit or reset a person's meters in this save.

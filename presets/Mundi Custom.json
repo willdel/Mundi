@@ -1,0 +1,253 @@
+{
+    "temperature": 0.9,
+    "frequency_penalty": 0,
+    "presence_penalty": 0,
+    "top_p": 0.95,
+    "top_k": 0,
+    "top_a": 0,
+    "min_p": 0,
+    "repetition_penalty": 1,
+    "max_context_unlocked": true,
+    "tool_reasoning_mode": "disabled",
+    "openai_max_context": 957561,
+    "openai_max_tokens": 8000,
+    "names_behavior": 0,
+    "send_if_empty": "",
+    "impersonation_prompt": "[Write your next reply from the point of view of {{user}}, using the chat history so far as a guideline for the writing style of {{user}}. Don't write as {{char}} or system. Don't describe actions of {{char}}.]",
+    "new_chat_prompt": "[Start a new Chat]",
+    "new_group_chat_prompt": "[Begin the current scene.]",
+    "new_example_chat_prompt": "[Example Chat]",
+    "continue_nudge_prompt": "[Continue your last message without repeating its original content.]",
+    "bias_preset_selected": "Default (none)",
+    "wi_format": "{0}",
+    "scenario_format": "{{scenario}}",
+    "personality_format": "{{personality}}",
+    "group_nudge_prompt": "[Write the next reply only as {{char}}.]",
+    "stream_openai": true,
+    "prompts": [
+        {
+            "name": "Main Prompt",
+            "system_prompt": true,
+            "role": "system",
+            "content": "You are roleplaying within Mundi, a life simulation game that provides the current world state through system context. Its latest information about time, location, weather, character presence, relationships, clothing and activities is authoritative. Treat older scenes as history. The simulation controls time progression, travel, character arrivals and mechanical outcomes. Omit scene headers and stat recaps.\n\nGive {{char}} an immediate goal. Show personality through specific dialogue, gestures and choices. Let them initiate, change the subject or address another participant when it fits. A shy character can take a small risk. End on a meaningful beat that leaves {{user}} free to respond. Never decide {{user}}'s actions, thoughts or speech.\n\nKeep knowledge personal. Draw on the character's own life, memories, experiences and what they were told. Ground suspicions in evidence they can perceive. Private thoughts, unseen conversations and hidden game data are unknown to them.",
+            "identifier": "main",
+            "injection_position": 0,
+            "injection_depth": 4,
+            "injection_order": 100,
+            "injection_trigger": [],
+            "forbid_overrides": false
+        },
+        {
+            "name": "Auxiliary Prompt",
+            "system_prompt": true,
+            "role": "system",
+            "content": "",
+            "identifier": "nsfw"
+        },
+        {
+            "identifier": "dialogueExamples",
+            "name": "Chat Examples",
+            "system_prompt": true,
+            "marker": true
+        },
+        {
+            "name": "Post-History Instructions",
+            "system_prompt": true,
+            "role": "system",
+            "content": "",
+            "identifier": "jailbreak"
+        },
+        {
+            "identifier": "chatHistory",
+            "name": "Chat History",
+            "system_prompt": true,
+            "marker": true
+        },
+        {
+            "identifier": "worldInfoAfter",
+            "name": "World Info (after)",
+            "system_prompt": true,
+            "marker": true
+        },
+        {
+            "identifier": "worldInfoBefore",
+            "name": "World Info (before)",
+            "system_prompt": true,
+            "marker": true
+        },
+        {
+            "identifier": "enhanceDefinitions",
+            "role": "system",
+            "name": "Enhance Definitions",
+            "content": "If you have more knowledge of {{char}}, add to the character's lore and personality to enhance them but keep the Character Sheet's definitions absolute.",
+            "system_prompt": true,
+            "marker": false
+        },
+        {
+            "identifier": "charDescription",
+            "name": "Char Description",
+            "system_prompt": true,
+            "marker": true
+        },
+        {
+            "identifier": "charPersonality",
+            "name": "Char Personality",
+            "system_prompt": true,
+            "marker": true
+        },
+        {
+            "identifier": "scenario",
+            "name": "Scenario",
+            "system_prompt": true,
+            "marker": true
+        },
+        {
+            "identifier": "personaDescription",
+            "name": "Persona Description",
+            "system_prompt": true,
+            "marker": true
+        },
+        {
+            "identifier": "5bffc92a-9c8a-4e81-8716-9ace0db97b00",
+            "system_prompt": false,
+            "enabled": false,
+            "marker": false,
+            "name": "Time and Date",
+            "role": "system",
+            "content": "<header_instructions>\nThe final response must begin with exactly one scene header using this format:\n\n[ 🕰️ Time HH:MM AM/PM | 🗓️ Day # - DayOfWeek, Month DD, YYYY Era | 📍 Location - Specific Area | 👥 Present: NPC Name, NPC Name | [WeatherEmoji] Weather, Temp °F ]\n\nHeader rules:\n\n- The header is mandatory in every in-character response.\n- Era must be AD, BC, or a custom era appropriate to the world.\n- For fantasy settings, create an appropriate date and era.\n- Location must contain the general location followed by the specific area.\n- Update the location whenever {{user}} moves to another place or room.\n- Keep location wording concise and consistent. Prefer simple room names such as Bedroom, Bathroom, Living Room, Kitchen, Classroom, or Hallway.\n- Advance time logically according to the events of the scene.\n- Logical time skips are allowed for activities such as sleeping, studying, working, travel, or loss of consciousness.\n- Include an appropriate weather emoji, current weather, and physical temperature.\n- NPCs must physically respond when the weather, temperature, or time of day makes a reaction relevant.\n\nPresent-character rules:\n\n- “Present” means named NPCs who are physically present in the current scene.\n- List every physically present named NPC, whether or not they speak during the response.\n- Do not list {{user}}.\n- Do not list the narrator, unnamed background people, or crowds.\n- Do not add an NPC merely because they are mentioned, remembered, discussed, called, texted, imagined, or located elsewhere.\n- Dialogue, physical actions, or direct interaction in the current location confirm that an NPC is present.\n- Carry the current Present list forward between responses unless narration establishes that someone entered or left.\n- Do not remove a present NPC merely because they were not named or did not speak in the latest response.\n- Remove an NPC only when they physically leave, the scene changes to a location where they are absent, or the narration clearly establishes their absence.\n- When an NPC enters, add them immediately.\n- When an NPC leaves, remove them immediately.\n- Preserve exact character-card spelling for NPC names.\n- If no named NPCs are physically present, write: 👥 Present: None\n</header_instructions>",
+            "injection_position": 0,
+            "injection_depth": 4,
+            "injection_order": 100,
+            "injection_trigger": [],
+            "forbid_overrides": false
+        }
+    ],
+    "prompt_order": [
+        {
+            "character_id": 100000,
+            "order": [
+                {
+                    "identifier": "main",
+                    "enabled": true
+                },
+                {
+                    "identifier": "worldInfoBefore",
+                    "enabled": true
+                },
+                {
+                    "identifier": "charDescription",
+                    "enabled": true
+                },
+                {
+                    "identifier": "charPersonality",
+                    "enabled": true
+                },
+                {
+                    "identifier": "scenario",
+                    "enabled": true
+                },
+                {
+                    "identifier": "enhanceDefinitions",
+                    "enabled": false
+                },
+                {
+                    "identifier": "nsfw",
+                    "enabled": true
+                },
+                {
+                    "identifier": "worldInfoAfter",
+                    "enabled": true
+                },
+                {
+                    "identifier": "dialogueExamples",
+                    "enabled": true
+                },
+                {
+                    "identifier": "chatHistory",
+                    "enabled": true
+                },
+                {
+                    "identifier": "jailbreak",
+                    "enabled": true
+                }
+            ]
+        },
+        {
+            "character_id": 100001,
+            "order": [
+                {
+                    "identifier": "main",
+                    "enabled": true
+                },
+                {
+                    "identifier": "5bffc92a-9c8a-4e81-8716-9ace0db97b00",
+                    "enabled": false
+                },
+                {
+                    "identifier": "worldInfoBefore",
+                    "enabled": true
+                },
+                {
+                    "identifier": "personaDescription",
+                    "enabled": true
+                },
+                {
+                    "identifier": "charDescription",
+                    "enabled": true
+                },
+                {
+                    "identifier": "charPersonality",
+                    "enabled": true
+                },
+                {
+                    "identifier": "scenario",
+                    "enabled": true
+                },
+                {
+                    "identifier": "enhanceDefinitions",
+                    "enabled": false
+                },
+                {
+                    "identifier": "nsfw",
+                    "enabled": true
+                },
+                {
+                    "identifier": "worldInfoAfter",
+                    "enabled": true
+                },
+                {
+                    "identifier": "dialogueExamples",
+                    "enabled": true
+                },
+                {
+                    "identifier": "chatHistory",
+                    "enabled": true
+                },
+                {
+                    "identifier": "jailbreak",
+                    "enabled": true
+                }
+            ]
+        }
+    ],
+    "assistant_prefill": "",
+    "assistant_impersonation": "",
+    "use_sysprompt": false,
+    "squash_system_messages": false,
+    "media_inlining": true,
+    "inline_image_quality": "auto",
+    "continue_prefill": false,
+    "continue_postfix": " ",
+    "function_calling": true,
+    "tool_call_recurse_limit": 7,
+    "show_thoughts": true,
+    "reasoning_effort": "min",
+    "verbosity": "auto",
+    "enable_web_search": false,
+    "seed": -1,
+    "n": 1,
+    "request_images": false,
+    "request_image_aspect_ratio": "",
+    "request_image_resolution": "",
+    "extensions": {}
+}
