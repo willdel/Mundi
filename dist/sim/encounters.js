@@ -8,6 +8,7 @@ import { YOU } from './rel.js';
 import { roomNow, sceneHere } from './homerooms.js';
 import { manualOutfit } from './dress.js';
 import { outfitOf } from '../st/bridge.js';
+import { characterEligible } from './characterfx.js';
 // City homes have nested rooms. Home scenarios and housing fixtures use places instead.
 export const roomLabels = {
     bath: 'Bathroom / shower room', bed: 'Bedroom', living: 'Living room', kitchen: 'Kitchen',
@@ -111,6 +112,6 @@ export function matches(g, w, avatar) {
     const action = activeAction(g, w)?.a.id;
     return c.rules.filter(rule => {
         const ids = requiredActions(rule);
-        return (!ids.length || (!!action && ids.includes(action))) && eligible(rule, genderOf(g, avatar), outfit, g.player.loc, !!room, room ? roomType(room) : undefined);
+        return characterEligible(g, w, avatar, rule.character) && (!ids.length || (!!action && ids.includes(action))) && eligible(rule, genderOf(g, avatar), outfit, g.player.loc, !!room, room ? roomType(room) : undefined);
     });
 }

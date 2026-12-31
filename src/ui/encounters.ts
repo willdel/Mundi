@@ -8,6 +8,7 @@ import { sceneHere, roomNow } from '../sim/homerooms.js';
 import { placeOf } from '../sim/places.js';
 import { dismissEncounter, encounterMedia, show } from './spriteevents.js';
 import { ACT } from './reg.js';
+import { applyCharacter } from '../sim/characterfx.js';
 
 let revision = 0;
 let pending: { g: Save; loc: string; room?: string; slot: 'left'|'right'; name: string; choices: string[] } | undefined;
@@ -147,6 +148,8 @@ Describe the event and ${name}'s immediate reaction in 2–4 sentences. Stop bef
         if (!out || !alive()) return;
         await narratorLine(out);
         if (revision !== rev || game() !== g || currentChatId() !== chatId || !sameRoom() || !adultOn(g) || !c.enabled || !state.open || state.view !== 'scene') return;
+        if (SAVE.readOnly || !chat().slice(length).some(m=>m.extra?.mundi_narrator)) return;
+        applyCharacter(g,w,a,rule.character);
         record(c, nowAbs(g)); saveGame();
         pending = { g, loc, room: room?.id, name: rule.name, slot: rule.side, choices: rule.choices.split(/\r?\n/).map(x => fill(x.trim())).filter(Boolean) };
         if (!await show(a, rule.media, rule.side, undefined, media)) toast('Event media no longer available.', 'warn');

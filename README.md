@@ -247,6 +247,16 @@ or **Right**. Drag a popup by its title to save its position, or double-click th
   a crush (40 Romance) and no positive Friendship minimum. Negative Friendship can still block it.
   Set **Minimum NPC Lust** separately to require both checks. A blank minimum adds no Lust check.
   These settings control menu availability, not consent or AI acceptance.
+- **Character requirements and effects** are available in both **World → Interactions** and
+  **World → Ecchi events**. Leave thresholds empty for no restriction. Minimum Friendship
+  (−100 to 100), Romance and NPC Lust, plus maximum Inhibition (0 to 100), are inclusive.
+  All configured requirements must pass, including the separate Intimate action check if selected.
+  Signed effects change the selected character's Friendship and Romance toward you, their Lust
+  and lasting Inhibition adjustment, and optionally your Lust. Positive Inhibition increases
+  restraint. Adult meter settings require eligible characters and adult content.
+  Relationship bonuses and fatigue apply to gains by default. Losses apply directly.
+  Effects apply when your interaction message posts or event narration appears, once per event
+  regardless of the response choice. The AI's subsequent reply does not reverse them.
 - **Cost, time and player stats** lets you enter a price, game minutes and signed stat changes,
   or link a Thing to Do instead. Linked interactions require the action to be available here
   and use its current price, time and base stat effects. They skip rolls, separate scenes,

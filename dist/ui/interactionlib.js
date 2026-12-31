@@ -15,6 +15,8 @@ import { SAVE } from '../core/store.js';
 import { activeStatuses } from '../core/world.js';
 import { actionsHere, applyActionBase, money, tooTired } from '../sim/needs.js';
 import { advance } from '../sim/time.js';
+import { characterPanel, editCharacter } from './characterpanel.js';
+import { normalizeCharacterRule, characterEligible, hasChanges } from '../sim/characterfx.js';
 function validateTerms(t) {
     if (!t || typeof t !== 'object' || Array.isArray(t))
         throw Error('Invalid interaction effects.');
@@ -185,6 +187,8 @@ export function relevant(g, who, r) {
 }
 export function blocked(x, q = quote(x)) {
     const g = game(), r = x.rules;
+    if (hasChanges(x.character) && SAVE.readOnly)
+        return 'Read-only save';
     if (x.terms) {
         if (SAVE.readOnly || !q)
             return 'Action unavailable here';
@@ -299,11 +303,12 @@ export function globalItems() {
 }
 export function available(who) {
     const g = game();
+    const w = g && getWorld(g.world);
     const shared = globalItems();
     const personal = g ? cfg(g).interactionLibrary ?? [] : [];
     // Save-specific entries can override or hide a global entry of the same name.
     const keys = new Set(personal.map(x => JSON.stringify([x.category, x.label])));
-    return [...shared.filter(x => !keys.has(JSON.stringify([x.category, x.label]))), ...personal].filter(x => x.enabled && (!who || relevant(g, who, x.rules)));
+    return [...shared.filter(x => !keys.has(JSON.stringify([x.category, x.label]))), ...personal].filter(x => x.enabled && (!who || (relevant(g, who, x.rules) && characterEligible(g, w, who, x.character))));
 }
 function clean(x) {
     if (!x || typeof x.enabled !== 'boolean' || [x.label, x.category, x.template, x.image].some(v => typeof v !== 'string'))
@@ -315,7 +320,8 @@ function clean(x) {
         throw Error('Use an event label or filename without a path.');
     const rules = x.rules === undefined ? {} : validateRules(x.rules);
     const terms = x.terms === undefined ? undefined : validateTerms(x.terms);
-    return { label, category, template, image, enabled: x.enabled, ...(terms ? { terms } : {}), ...(Object.keys(rules).length ? { rules } : {}) };
+    const character = normalizeCharacterRule(x.character);
+    return { label, category, template, image, enabled: x.enabled, ...(character ? { character } : {}), ...(terms ? { terms } : {}), ...(Object.keys(rules).length ? { rules } : {}) };
 }
 export function mergeLibrary(current, text) {
     const data = JSON.parse(text);
@@ -363,6 +369,7 @@ export function interactionTab(g) {
         <small>Use {character} for the selected character’s name. The player reviews the message before sending.</small>
         ${field('image', 'Event label or video filename (optional)')}
         <small>Use hug for event_hug.webp, or hug.webm for a video. Leave empty to send only the message.</small>
+        ${characterPanel('ix', x.character)}
         ${termsEditor(g, x.terms ?? {})}
         ${requirements(g, x.rules ?? {})}
         <label class="mu-check"><input type="checkbox" data-input="ix-enabled" ${x.enabled ? 'checked' : ''}>Enabled</label>
@@ -378,6 +385,8 @@ export function interactionTab(g) {
     ${[...new Set(filtered.map(({ x }) => x.category))].sort().map(c => `<h4>${esc(c)}</h4>` + filtered.filter(({ x }) => x.category === c).map(({ x, i }) => `<div class="mu-row"><b>${esc(x.label)}</b><small>${x.enabled ? '' : 'Paused · '}${esc(x.image || 'Message only')}</small> ${x.terms?.link ? ' · Linked' : x.terms ? ' · Effects' : ''}${x.rules ? ' · Conditional' : ''}${!search && neighbor(items, i, -1) >= 0 ? btn('up', '↑ Up', i) : ''}${!search && neighbor(items, i, 1) >= 0 ? btn('down', '↓ Down', i) : ''}${btn('edit', 'Edit', i)}</div>`).join('')).join('') || '<p>No matching interactions.</p>'}</section>`;
 }
 INPUT['ix-search'] = el => { search = el.value; notify(); };
+INPUT['ix-character'] = el => { if (draft)
+    editCharacter(draft.item, el); };
 INPUT['ix-enabled'] = el => { if (draft)
     draft.item.enabled = el.checked; };
 INPUT['ix-field'] = el => {

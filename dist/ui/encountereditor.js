@@ -3,6 +3,8 @@ import { getWorld } from '../core/world.js';
 import { gendersOf } from '../sim/gender.js';
 import { defaults, requiredActions, roomOptions } from '../sim/encounters.js';
 import { ACT, INPUT } from './reg.js';
+import { characterPanel, editCharacter } from './characterpanel.js';
+import { normalizeCharacterRule } from '../sim/characterfx.js';
 let draft;
 const blank = () => ({ enabled: true, name: '', media: '', gender: '', outfits: '', places: [], side: 'right', prompt: '', choices: '' });
 const triggers = { conversation: 'Conversation', entry: 'Room entry', both: 'Both (conversation + room entry)', arrival: 'Character enters' };
@@ -63,6 +65,7 @@ export function encounterEditor(g, w) {
         <input data-input="ec-search" data-focus="ec-search" placeholder="Find a timed action by name or ID" value="${esc(draft.search ?? '')}">
         <div class="mu-ec-places">${[...actions].filter(([id, label]) => selected.includes(id) || label.toLowerCase().includes(query)).map(([id, label]) => `<label class="mu-check"><input type="checkbox" data-input="ec-action" value="${esc(id)}" ${selected.includes(id) ? 'checked' : ''}>${esc(label)}</label>`).join('') || 'No matching actions'}</div></fieldset>
         <small>Room entry checks who is there when you arrive. Character enters checks newcomers while you stay put. Both directions exclude companions following you. Gender, outfit and media refer to the NPC.</small>
+        ${characterPanel('ec', r.character)}
         ${check('active', 'Active', r.enabled)}${field('name', 'Event name')}${field('media', 'Event label or video filename')}
         <small>Example: beach_mishap uses event_beach_mishap.webp and its matching video. For a standalone video, enter beach_mishap.webm. Missing media skips the event.</small>
         <div class="mu-row"><label>Gender<select data-input="ec-field" data-k="gender">${option('', 'Any', !r.gender)}${gendersOf(w).map(x => option(x.id, x.name, x.id === r.gender)).join('')}</select></label>
@@ -131,6 +134,8 @@ INPUT['ec-action'] = el => {
     draft.rule.playerActions = [...ids];
     notify();
 };
+INPUT['ec-character'] = el => { if (draft)
+    editCharacter(draft.rule, el); };
 INPUT['ec-active'] = el => { if (draft)
     draft.rule.enabled = el.checked; };
 INPUT['ec-anywhere'] = el => { if (draft) {
@@ -180,6 +185,12 @@ ACT['ec-save'] = () => {
         return toast('Enter a name, media, narration and at least one response.', 'warn');
     if (!draft.anywhere && !r.allHomes && !r.places.length)
         return toast('Choose a location or select Anywhere.', 'warn');
+    try {
+        r.character = normalizeCharacterRule(r.character);
+    }
+    catch (e) {
+        return toast(String(e), 'warn');
+    }
     if (draft.anywhere) {
         r.places = [];
         delete r.allHomes;

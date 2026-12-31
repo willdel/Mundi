@@ -1,9 +1,12 @@
+import { game, saveGame } from '../core/store.js';
+import { getWorld } from '../core/world.js';
 import { available, blocked, quote, settle, interactions } from './interactionlib.js';
 export { interactions };
 import { settings, saveSettings, esc, notify, ROOT_ID, state, toast } from '../core/store.js';
 import { safeUrl, scriptText } from '../core/safe.js';
 import { baseSpriteFolder, characters, chat, ctx, currentChatId, fetchSprites, uploadSprite } from '../st/bridge.js';
 import { ACT, INPUT } from './reg.js';
+import { applyCharacter, hasChanges } from '../sim/characterfx.js';
 const legacy = () => ctx().extensionSettings?.vn_npc_sprites;
 function point(p) {
     if (Number.isFinite(p?.x) && Number.isFinite(p?.y))
@@ -492,15 +495,18 @@ ACT['spr-perform'] = async () => {
     sending = true;
     notify();
     try {
-        if (a.terms) {
+        if (a.terms || hasChanges(a.character)) {
+            const g = game(), w = g && getWorld(g.world);
+            if (!g || !w)
+                return;
             const before = quote(a);
-            if (!before)
+            if (a.terms && !before)
                 return;
             const start = chat().length;
             const { notTalk } = await import('../sim/chattime.js');
             if (m.chat !== currentChatId() || menu !== m)
                 return;
-            const release = notTalk(text);
+            const release = a.terms ? notTalk(text) : () => { };
             let result;
             try {
                 result = await ctx().executeSlashCommandsWithOptions('/send ' + text, { handleParserErrors: false, handleExecutionErrors: false });
@@ -513,9 +519,13 @@ ACT['spr-perform'] = async () => {
                 toast('Message not confirmed. No interaction effects applied.', 'warn');
                 return;
             }
-            if (!available(m.who).includes(a) || !settle(a, before)) {
+            if (game() !== g || !available(m.who).includes(a) || blocked(a) || (a.terms && !settle(a, before))) {
                 toast('Conditions changed. Message sent without interaction effects.', 'warn');
                 return;
+            }
+            if (hasChanges(a.character)) {
+                applyCharacter(g, w, m.who, a.character);
+                saveGame();
             }
             m.choice = undefined;
             try {

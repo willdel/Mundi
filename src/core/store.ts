@@ -143,7 +143,13 @@ export interface Save {
 
 // The open chat's save, or null when the open chat is not a Mundi game.
 // Per-save world settings (Globe → World → Advanced). Missing values mean the world's defaults.
+export interface CharacterRule {
+    minFriendship?: number; minRomance?: number; minLust?: number; maxInhibition?: number;
+    friendship?: number; romance?: number; lust?: number; inhibition?: number; playerLust?: number;
+    modifiers?: boolean; pacing?: boolean;
+}
 export interface EncounterRule {
+    character?: CharacterRule;
     playerActions?: string[];
     trigger?: 'conversation' | 'entry' | 'both' | 'arrival';
     name: string; media: string; gender: string; outfits: string; places: string[]; allHomes?: boolean; homeRooms?: string[];
@@ -158,7 +164,7 @@ export interface InteractionRules {
     duty?: boolean; homes?: boolean; adult?: boolean; intimate?: boolean; lust?: number; money?: number; energy?: number;
 }
 export interface InteractionTerms { link?: string; cost?: number; minutes?: number; effects?: Record<string,number> }
-export interface Interaction { terms?: InteractionTerms; rules?: InteractionRules; label: string; category: string; image: string; template: string; enabled: boolean }
+export interface Interaction { character?: CharacterRule; terms?: InteractionTerms; rules?: InteractionRules; label: string; category: string; image: string; template: string; enabled: boolean }
 export interface WorldCfg {
     meterMinutes?: number;
     adultMeters?: Record<string, import('../sim/adultmeters.js').MeterAnchor>;
