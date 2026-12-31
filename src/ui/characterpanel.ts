@@ -22,7 +22,7 @@ export function characterPanel(prefix:'ix'|'ec',p:CharacterRule={}) {
     </fieldset><fieldset><legend>Character requirements</legend><small>Leave blank to skip a check. All selected conditions must match. Higher Inhibition means more reserved.</small>
     <div class="mu-row">${fields(limits)}</div></fieldset>
     <fieldset><legend>Character effects</legend>
-    <small>Signed changes applied once ${prefix==='ix'?'when your message posts, before the reply':'when narration posts'}. Positive Inhibition increases restraint. Lust and Inhibition require adult meters.</small>
+    <small>Signed changes applied once ${prefix==='ix'?'on acceptance with AI response options, otherwise when your message posts':'when narration posts'}. Positive Inhibition increases restraint. Lust and Inhibition require adult meters.</small>
     <div class="mu-row">${fields(changes)}</div>
     ${Object.entries(switches).map(([k,label])=>`<label class="mu-check"><input type="checkbox" data-input="${prefix}-character" data-k="${k}" ${p[k as keyof typeof switches]!==false?'checked':''}>${label}</label>`).join('')}
     <small>Options affect positive relationship gains. Attraction restrictions and tier caps still apply.</small></fieldset>`;

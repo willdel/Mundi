@@ -307,13 +307,23 @@ or **Right**. Drag a popup by its title to save its position, or double-click th
   and lasting Inhibition adjustment, and optionally your Lust. Positive Inhibition increases
   restraint. Adult meter settings require eligible characters and adult content.
   Relationship bonuses and fatigue apply to gains by default. Losses apply directly.
-  Effects apply when your interaction message posts or event narration appears, once per event
-  regardless of the response choice. The AI's subsequent reply does not reverse them.
+  Event effects apply once when narration appears. Standard interaction effects apply when
+  the player message posts. For AI responses, the posted character reply determines the outcome.
+- **AI response** in **World → Interactions** is optional. Leave all options blank for normal
+  chat. Setting any option generates one reply from the selected character. Enable **Allow AI
+  refusal** to let the character decide, or leave it unchecked for a pre-approved request.
+  Use the narration fields to guide both outcomes or just one. **Silent request** sends the
+  request to the model without adding a player message to chat.
+  **Require matching event media** checks the selected character’s media before asking the AI.
+  Acceptance applies the usual effects and opens the optional popup. Refusal applies only the
+  separate refusal effects, with no charge, elapsed game time or popup. If the model returns
+  an invalid decision or the reply fails to post, no interaction effects apply. A player
+  message already posted may remain in chat.
 - **Cost, time and player stats** lets you enter a price, game minutes and signed stat changes,
   or link a Thing to Do instead. Linked interactions require the action to be available here
   and use its current price, time and base stat effects. They skip rolls, separate scenes,
   special rewards and action-specific callbacks. Outings and private or risk actions are excluded.
-  **Confirm & send** applies the transaction once the player message is posted, before the AI
+  For standard interactions, **Confirm & send** applies the transaction once the player message is posted, before the AI
   replies. A missing popup or failed reply does not refund it. Leave everything at zero for
   ordinary chat timing. Player stat caps, bonuses and time-based decay still apply.
 - **Up** and **Down** reorder entries within their category in the selected library. Clear

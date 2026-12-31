@@ -76,7 +76,7 @@ function termsEditor(g:Save,t:InteractionTerms) {
     `<div class="mu-row">${number('cost','Price',t.cost??0)}${number('minutes','Game minutes',t.minutes??0)}</div>
     <small>Positive values increase a stat. Negative values decrease it.</small>
     <div class="mu-row">${[...stats].map(([id,name])=>number('effects',name,t.effects?.[id]??0,id)).join('')}</div>`}
-    <small>Applied when the player message is sent. The AI reply does not determine payment.</small></fieldset>`;
+    <small>Applied on acceptance with AI response options, otherwise when the player message posts.</small></fieldset>`;
 }
 INPUT['ix-link']=el=>{
     if (!draft) return;
@@ -153,7 +153,7 @@ export function relevant(g:Save|undefined|null, who:string, r?:InteractionRules)
 
 export function blocked(x:Interaction,q=quote(x)) {
     const g=game(), r=x.rules;
-    if (hasChanges(x.character) && SAVE.readOnly) return 'Read-only save';
+    if ((x.response || hasChanges(x.character)) && SAVE.readOnly) return 'Read-only save';
     if (x.terms) {
         if (SAVE.readOnly || !q) return 'Action unavailable here';
         const {g,w,a}=q;
@@ -258,6 +258,54 @@ export function available(who?:string) {
     return [...shared.filter(x=>!keys.has(JSON.stringify([x.category,x.label]))), ...personal].filter(x=>x.enabled && (!who || (relevant(g,who,x.rules) && characterEligible(g,w,who,x.character))));
 }
 
+import type { InteractionResponse } from '../core/store.js';
+import { changes } from '../sim/characterfx.js';
+
+const responseFlags={canDecline:'Allow AI refusal', silent:'Silent request (hide player message)', requireMedia:'Require matching event media'};
+const prompts={instructions:'Narration instructions',accept:'On acceptance',decline:'On refusal'};
+
+function responseSettings(raw:InteractionResponse|undefined,image:string) {
+    if (raw===undefined) return;
+    if (!raw || typeof raw!=='object'||Array.isArray(raw)) throw Error('Invalid response settings.');
+    const out:InteractionResponse={};
+    for (const [key,value] of Object.entries(raw)) {
+        if (key==='refused') {
+            const effects=normalizeCharacterRule(value);
+            if (Object.keys(value).some(k=>!Object.hasOwn(changes,k))) throw Error('Invalid refusal effect.');
+            if (effects && raw.canDecline) out.refused=effects;
+        } else if (Object.hasOwn(responseFlags,key) && typeof value==='boolean') {
+            if (value) Object.assign(out,{[key]:true});
+        } else if (Object.hasOwn(prompts,key) && typeof value==='string') {
+            if (value.trim() && (key!=='decline'||raw.canDecline)) Object.assign(out,{[key]:value.trim()});
+        } else throw Error('Invalid response setting '+key);
+    }
+    if (out.requireMedia && !image) throw Error('Choose an event before requiring matching media.');
+    return Object.keys(out).length ? out : undefined;
+}
+
+function responsePanel(r:InteractionResponse={}) {
+    return `<fieldset><legend>AI response</legend>
+    <small>Leave blank for normal chat. Setting any option uses a single character reply. Only acceptance applies the main effects, cost, time and popup.</small>
+    ${Object.entries(responseFlags).map(([k,label])=>`<label><input type="checkbox" data-input="ix-response" data-k="${k}" ${r[k as keyof typeof responseFlags]?'checked':''}> ${label}</label>`).join('')}
+    ${Object.entries(prompts).map(([k,label])=>k==='decline'&&!r.canDecline?'':`<label>${label}<textarea data-input="ix-response" data-k="${k}" data-focus="ix-response-${k}">${esc(r[k as keyof typeof prompts]??'')}</textarea></label>`).join('')}
+    ${r.canDecline?`<strong>Effects on refusal only</strong><div class="mu-row">${Object.entries(changes).map(([k,label])=>`<label>${label}<input type="number" step="any" min="-100" max="100" data-input="ix-refusal" data-k="${k}" placeholder="0" value="${r.refused?.[k as keyof typeof changes]??''}"></label>`).join('')}</div>`:''}
+    </fieldset>`;
+}
+INPUT['ix-response']=el=>{
+    const k=el.dataset.k;
+    if (!draft || !k) return;
+    const r=draft.item.response??={};
+    if (Object.hasOwn(responseFlags,k)) {
+        Object.assign(r,{[k]:el.checked});
+        if (k==='canDecline') notify();
+    } else if (Object.hasOwn(prompts,k)) Object.assign(r,{[k]:el.value});
+};
+INPUT['ix-refusal']=el=>{
+    const k=el.dataset.k;
+    if (draft && k && Object.hasOwn(changes,k))
+        Object.assign((draft.item.response??={}).refused??={},{[k]:Number(el.value)});
+};
+
 function clean(x: Interaction): Interaction {
     if (!x || typeof x.enabled !== 'boolean' || [x.label,x.category,x.template,x.image].some(v => typeof v !== 'string'))
         throw Error('Invalid interaction fields.');
@@ -267,7 +315,8 @@ function clean(x: Interaction): Interaction {
     const rules = x.rules===undefined ? {} : validateRules(x.rules);
     const terms=x.terms===undefined ? undefined : validateTerms(x.terms);
     const character=normalizeCharacterRule(x.character);
-    return { label, category, template, image, enabled:x.enabled, ...(character?{character}:{}), ...(terms?{terms}:{}), ...(Object.keys(rules).length ? {rules} : {}) };
+    const response=responseSettings(x.response,image);
+    return { label, category, template, image, ...(response?{response}:{}), enabled:x.enabled, ...(character?{character}:{}), ...(terms?{terms}:{}), ...(Object.keys(rules).length ? {rules} : {}) };
 }
 export function mergeLibrary(current: Interaction[], text: string) {
     const data = JSON.parse(text);
@@ -303,6 +352,7 @@ export function interactionTab(g: Save) {
         <small>Use {character} for the selected character’s name. The player reviews the message before sending.</small>
         ${field('image','Event label or video filename (optional)')}
         <small>Use hug for event_hug.webp, or hug.webm for a video. Leave empty to send only the message.</small>
+        ${responsePanel(x.response)}
         ${characterPanel('ix',x.character)}
         ${termsEditor(g,x.terms??{})}
         ${requirements(g,x.rules??{})}

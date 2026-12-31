@@ -169,7 +169,16 @@ export interface InteractionRules {
     duty?: boolean; homes?: boolean; adult?: boolean; intimate?: boolean; lust?: number; money?: number; energy?: number;
 }
 export interface InteractionTerms { link?: string; cost?: number; minutes?: number; effects?: Record<string,number> }
-export interface Interaction { character?: CharacterRule; terms?: InteractionTerms; rules?: InteractionRules; label: string; category: string; image: string; template: string; enabled: boolean }
+export interface InteractionResponse {
+    canDecline?: boolean;
+    silent?: boolean;
+    requireMedia?: boolean;
+    instructions?: string;
+    accept?: string;
+    decline?: string;
+    refused?: CharacterRule;
+}
+export interface Interaction { response?: InteractionResponse; character?: CharacterRule; terms?: InteractionTerms; rules?: InteractionRules; label: string; category: string; image: string; template: string; enabled: boolean }
 export interface WorldCfg {
     privacy?: Record<string,{level?:PrivacyLevel;entry?:EntryAccess}>;
     meterDisplay?: 'numeric'|'descriptive'|'hidden';

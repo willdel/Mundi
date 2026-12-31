@@ -202,3 +202,76 @@ assert.equal(g.player.money,100);
 const bad={...linked,character:{minRomance:101}};
 assert.throws(()=>mergeLibrary([],JSON.stringify({format:'mundi-interactions-v1',items:[bad]})));
 console.log('Character-only effects, relationship fatigue and validation passed');
+
+// A configured response is a single decision and reply, with no second generation.
+handlers['ix-edit']({dataset:{i:'-1'}});
+for (const [k,value] of Object.entries({label:'Order',category:'Service',template:'One tea please'}))
+    fields['ix-field']({dataset:{k},value});
+fields['ix-number']({dataset:{k:'cost'},value:'5'});
+fields['ix-number']({dataset:{k:'minutes'},value:'3'});
+fields['ix-response']({dataset:{k:'canDecline'},checked:true});
+fields['ix-response']({dataset:{k:'instructions'},value:' Be brief '});
+fields['ix-refusal']({dataset:{k:'friendship'},value:'-5'});
+handlers['ix-save']();
+const order=available(a).find(x=>x.label==='Order');
+assert.deepEqual(order.response,{canDecline:true,instructions:'Be brief',refused:{friendship:-5}});
+for (const response of [{silent:'yes'},{requireMedia:true},{refused:{minFriendship:5}}])
+    assert.throws(()=>mergeLibrary([],JSON.stringify({format:'mundi-interactions-v1',items:[{...order,response}]})));
+let answer='{"decision":"decline","reply":"Sorry, we are closed."}',calls=0,deliver=true;
+ctx.generateRaw=async()=>{calls++;return answer;};
+const sent=[];
+ctx.executeSlashCommandsWithOptions=async cmd=>{
+    sent.push(cmd);
+    if (cmd.startsWith('/send ')) {
+        ctx.chat.push({is_user:true,mes:cmd.slice(6)});
+        extraMinutes=chatSent(g,ctx.chat.at(-1));
+    } else if (deliver && cmd.startsWith('/sendas ')) ctx.chat.push({name:npc.name,original_avatar:a,mes:'Reply'});
+};
+const request=async()=>{
+    handlers['spr-pick']({dataset:{v:String(available(a).indexOf(order))}});
+    await Promise.all([handlers['spr-perform'](),handlers['spr-perform']()]);
+};
+const startTime=nowAbs(g),friendBefore=fr(g,a,YOU);
+await request();
+assert.equal(calls,1);
+assert.equal(sent.length,2);
+assert.equal(extraMinutes,0);
+assert.equal(g.player.money,100);
+assert.equal(nowAbs(g),startTime);
+assert.ok(fr(g,a,YOU)<friendBefore);
+order.response.silent=true;
+answer='invalid';
+await request();
+assert.equal(sent.length,2);
+answer='{"decision":"accept","reply":"Here you go."}';
+deliver=false;
+await request();
+assert.equal(g.player.money,100);
+assert.equal(nowAbs(g),startTime);
+deliver=true;
+await request();
+assert.equal(sent.length,4);
+assert.equal(g.player.money,95);
+assert.equal(nowAbs(g),startTime+3);
+order.image='missing';
+order.response.requireMedia=true;
+globalThis.fetch=async()=>({ok:false});
+const previous=calls;
+await request();
+assert.equal(calls,previous);
+assert.equal(g.player.money,95);
+console.log('AI decisions, refusal effects, silent requests, failed delivery and mandatory media passed');
+order.response={silent:true};
+order.image='';
+answer='{"decision":"decline","reply":"No."}';
+await request();
+assert.equal(sent.length,4);
+ctx.generateRaw=async()=>{
+    ctx.chat.push({is_user:true,mes:'Change of plan'});
+    return '{"decision":"accept","reply":"OK."}';
+};
+await request();
+assert.equal(sent.length,4);
+assert.equal(g.player.money,95);
+assert.equal(nowAbs(g),startTime+3);
+console.log('Unexpected refusal and stale chat rejected');

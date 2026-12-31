@@ -4,7 +4,7 @@ import { available, blocked, quote, settle, interactions } from './interactionli
 export { interactions };
 import { settings, saveSettings, esc, notify, ROOT_ID, state, toast } from '../core/store.js';
 import { safeUrl, scriptText } from '../core/safe.js';
-import { baseSpriteFolder, characters, chat, ctx, currentChatId, fetchSprites, uploadSprite } from '../st/bridge.js';
+import { charOf, sendAs, speakerOf, baseSpriteFolder, characters, chat, ctx, currentChatId, fetchSprites, uploadSprite } from '../st/bridge.js';
 import { ACT, INPUT } from './reg.js';
 import { applyCharacter, hasChanges } from '../sim/characterfx.js';
 const legacy = () => ctx().extensionSettings?.vn_npc_sprites;
@@ -324,7 +324,7 @@ export function spriteOptions(who) {
             return '<div style="--fan:' + offset + 'px;--delay:' + Math.min(k, 6) * 28 + 'ms">' +
                 (reason ? '<button disabled aria-disabled="true">' + esc(a.label) + '<small> · ' + esc(reason) + '</small></button>' : button('pick', a.label + (q?.details ? ' · ' + q.details : ''), String(i), selected)) +
                 (selected ? '<div class="mu-sprite-confirm"><small>' + esc(message(a.template, who)) + '</small>' +
-                    (a.image ? sides : '') + button('perform', sending ? 'Sending…' : q ? 'Confirm & send' : a.image ? 'Send + Show' : 'Send') + '</div>' : '') + '</div>';
+                    (a.image ? sides : '') + button('perform', sending ? 'Sending…' : a.response ? (a.response.silent ? 'Silent request' : 'Request') : q ? 'Confirm & send' : a.image ? 'Send + Show' : 'Send') + '</div>' : '') + '</div>';
         }).join('') + '</div>');
     }).join('');
 }
@@ -495,6 +495,59 @@ ACT['spr-perform'] = async () => {
     sending = true;
     notify();
     try {
+        if (a.response) {
+            const g = game(), w = g && getWorld(g.world);
+            if (!g || !w || !g.cast[m.who])
+                return;
+            const before = quote(a), start = chat().length;
+            const { sceneKey, decide } = await import('./outcome.js');
+            const { notTalk } = await import('../sim/chattime.js');
+            const key = sceneKey(g, w);
+            const valid = (length) => m.chat === currentChatId() && game() === g && state.open &&
+                ['scene', 'chat'].includes(state.view) && chat().length === length && sceneKey(g, w) === key &&
+                available(m.who).includes(a) && !blocked(a) && quote(a)?.details === before?.details;
+            const ready = () => menu === m && m.choice === a && valid(start);
+            if (!ready())
+                return;
+            const media = a.response.requireMedia ? await encounterMedia(m.who, a.image) : undefined;
+            if (a.response.requireMedia && !media)
+                return void toast('Matching event media required.', 'warn');
+            if (!ready())
+                return;
+            const { accepted, reply } = await decide(g, w, m.who, a, text);
+            if (!ready())
+                return void toast('Interaction changed. No effects applied.', 'warn');
+            let index = start;
+            if (!a.response.silent) {
+                const release = notTalk(text);
+                try {
+                    const result = await ctx().executeSlashCommandsWithOptions('/send ' + text, { handleParserErrors: false, handleExecutionErrors: false });
+                    if (result?.isAborted || result?.isError || !valid(++index) || !chat()[start].is_user || chat()[start].is_system)
+                        throw Error('Player message not confirmed');
+                }
+                finally {
+                    release();
+                }
+            }
+            await sendAs(charOf(m.who)?.name || g.cast[m.who].name, reply);
+            if (!valid(index + 1) || speakerOf(chat()[index]) !== m.who || !chat()[index].mes?.trim() ||
+                (accepted && a.terms && !settle(a, before))) {
+                toast('Reply or conditions could not be confirmed. No effects applied.', 'warn');
+                return;
+            }
+            m.choice = undefined;
+            const effects = accepted ? a.character : a.response.refused;
+            if (hasChanges(effects)) {
+                applyCharacter(g, w, m.who, effects);
+                saveGame();
+            }
+            if (accepted && a.image)
+                void show(m.who, a.image, slot, undefined, media).catch(() => toast('Media unavailable.', 'warn'));
+            (await import('../sim/prompt.js')).refreshPrompt();
+            if (m.chat === currentChatId())
+                await (await import('../sim/game.js')).syncScene();
+            return;
+        }
         if (a.terms || hasChanges(a.character)) {
             const g = game(), w = g && getWorld(g.world);
             if (!g || !w)
