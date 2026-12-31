@@ -2,7 +2,9 @@
 // budget drops the least important blocks first, and the count shows how much of the model's context it takes.
 // The texts are yours to change: each block's own text, the scene's rules, and instructions of your own. World lore
 // has a limit of rows of its own (E32), and the rows it left out are listed under it.
-import { cfg, esc, notify, saveSettings, game, settings, UI } from '../core/store.js';
+import { memoryOptions, memoryFields } from '../sim/facts.js';
+import { resetCapture } from '../sim/capture.js';
+import { saveGame, SAVE, cfg, esc, notify, saveSettings, game, settings, UI } from '../core/store.js';
 import { feedPrefs } from '../sim/feed.js';
 import { talkOn } from '../sim/talkcolors.js';
 import { getWorld } from '../core/world.js';
@@ -34,6 +36,22 @@ function stContext() {
     const c = ctx();
     return c.mainApi === 'openai' ? Number(c.chatCompletionSettings?.openai_max_context ?? 0) : Number(c.maxContext ?? 0);
 }
+function memoryPanel() {
+    const g = game();
+    if (!g)
+        return '';
+    const options = memoryOptions(g);
+    const fields = Object.entries(memoryFields).map(([key, [label, , min, max]]) => {
+        const value = options[key];
+        return `<label class="mu-field"><span>${label}</span><input type="number" data-input="aic-memory" data-k="${key}" min="${min}" max="${max}" value="${value}"></label>`;
+    });
+    return `<fieldset ${SAVE.readOnly ? 'disabled' : ''}><legend>Memory and recall · this save</legend>
+        <div class="mu-row">${fields.join('')}</div>
+        <small>Older facts stay in the journal. Milestones never expire. Topic, importance, place and recency determine which facts fit.</small>
+        <label class="mu-check"><input type="checkbox" data-input="aic-capture" ${options.conversations ? 'checked' : ''}> Capture meaningful conversations</label>
+        <small>After three consecutive private exchanges, send short excerpts to your AI for review. Save at most one exact quote as an important memory. This adds a background AI request.</small>
+    </fieldset>`;
+}
 export function tabAiContext() {
     const pc = promptCfg();
     const blocks = sceneBlocks();
@@ -50,6 +68,7 @@ export function tabAiContext() {
     const worldMax = w?.scene?.lore ?? 0;
     const dropped = g && w ? worldLore(g, w, loreMax(w)).dropped : [];
     return `${aiCallsHtml()}<section class="mu-wc-sec mu-aic">
+            ${memoryPanel()}
             <h4>What Mundi sends to the AI</h4>
             <p class="mu-muted">Sent with every reply, on top of your preset, the character cards and the chat. Only what is about this place and the people here.</p>
             <div class="mu-aic-meter"><b>${A.count >= 0 ? '' : '≈ '}${n.toLocaleString('en-US')} tokens</b>
@@ -109,6 +128,27 @@ Object.assign(ACT, {
         delete pc.text[id]; saveSettings(); refreshPrompt(); notify(); },
 });
 Object.assign(INPUT, {
+    'aic-memory': (el, event) => {
+        const g = game(), k = el.dataset.k;
+        if (!g || SAVE.readOnly || event?.type === 'input' || !k || !Object.hasOwn(memoryFields, k))
+            return;
+        const key = k;
+        const [, fallback, min, max] = memoryFields[key];
+        const n = el.value.trim() ? Number(el.value) : fallback;
+        (cfg(g).memory ??= {})[key] = Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+        saveGame();
+        refreshPrompt();
+        notify();
+    },
+    'aic-capture': el => {
+        const g = game();
+        if (!g || SAVE.readOnly)
+            return;
+        (cfg(g).memory ??= {}).conversations = el.checked;
+        resetCapture(g);
+        saveGame();
+        notify();
+    },
     'aic-block': (el) => {
         const pc = promptCfg();
         const id = el.dataset.id;

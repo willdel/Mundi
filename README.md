@@ -260,7 +260,7 @@ while a private invitation stays with the participants.
 - For a group reply, Mundi selects facts known to everyone in the conversation.
   A stranger joining the group can change what is included. In a private conversation
   only the selected character's knowledge is required.
-- Up to six facts share a 600-character allowance for their text and timestamps,
+- By default, up to six facts share a 600-character allowance for their text and timestamps,
   regardless of group size. The label and other context blocks have separate costs.
   The journal keeps records beyond the former 500-fact limit.
 - Personal and private facts cannot seed ordinary gossip or legends. Rumors are
@@ -273,6 +273,35 @@ while a private invitation stays with the participants.
 To check this in an existing world, talk privately with one character. Invite another
 and inspect **World → AI context → Memories** and the prompt sent for the next reply.
 Return to a private conversation to check recall again.
+
+### Memory capture and recall
+
+**World → AI context → Memory and recall** controls the current save. Routine facts
+are eligible for seven game days and important facts for 30 by default. First meetings,
+dating, engagements, marriages, breakups and divorces stay eligible permanently.
+Mundi recognizes those milestones in older journal records too. Changing a duration
+changes what the AI can recall. It leaves the journal intact.
+
+Mundi first checks who knows each fact, then ranks eligible facts by topic words,
+importance, location and recency. The highest-ranked facts that fit are shown in
+chronological order. Repeated identical descriptions use one slot. The default
+limits are six facts and 600 characters of fact text, including days and locations.
+These limits are separate from the overall scene budget and the phone recap.
+
+In **World → Interactions**, set **Remember interaction** to Routine (default),
+Important, Permanent milestone or Do not create a fact. Mundi records confirmed
+acceptance or refusal when using AI responses. Standard interactions record only
+the request. Visible requests can include witnesses from the recorded audience.
+Silent requests create a fact for the selected character alone. This setting does
+not remove lines from chat.
+
+**Capture meaningful conversations** is off by default. Enabling it sends the first
+320 characters of each line in three consecutive one-on-one exchanges to the configured
+AI for background review. Mundi asks for a promise, decision or personal disclosure
+and checks that the returned quote appears in the selected line. Each batch can add
+one private, important quote of up to 140 characters. Group conversations and
+radial interactions are excluded. Turning capture off discards pending reviews.
+No additional AI calls are needed for interaction records, milestones or recall ranking.
 
 ### Privacy and surroundings
 

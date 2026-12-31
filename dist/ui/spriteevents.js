@@ -1,4 +1,5 @@
-import { game, saveGame } from '../core/store.js';
+import { note } from '../sim/facts.js';
+import { game, saveGame, SAVE } from '../core/store.js';
 import { getWorld } from '../core/world.js';
 import { available, blocked, quote, settle, interactions } from './interactionlib.js';
 export { interactions };
@@ -296,6 +297,7 @@ ACT['spr-editor'] = el => {
 };
 let menu;
 let sending = false;
+export const interactionSending = () => sending;
 export function resetMenu() { menu = undefined; }
 export function spriteOptions(who) {
     const m = menu, actions = available(who), manual = settings().manualEvents;
@@ -492,6 +494,21 @@ ACT['spr-perform'] = async () => {
     if (state.generating || !state.open || !['scene', 'chat'].includes(state.view))
         return;
     const text = scriptText(message(a.template, m.who).replace(/\s+/g, ' ').replaceAll('|', '｜'));
+    const original = game(), loc = original?.player.loc, first = chat().length;
+    const remember = (outcome) => {
+        if (!original || original !== game() || m.chat !== currentChatId() || SAVE.readOnly || a.memory === 'off')
+            return;
+        const r = original.cast[m.who];
+        if (!r)
+            return;
+        const label = a.label.replace(/[{}<>|]/g, '').replace(/\s+/g, ' ').slice(0, 100);
+        const template = outcome === 'requested' ? '{u} requested “{1}” from {0}.' :
+            outcome === 'accepted' ? '{0} accepted {u}’s request for “{1}”.' : '{0} declined {u}’s request for “{1}”.';
+        const people = chat()[first]?.extra?.mundiAudience?.people;
+        const witnesses = Array.isArray(people) && !a.response?.silent ? people.filter((id) => original.cast[id] && id !== m.who) : [];
+        note(original, template, [r.name, label], [m.who], loc, 'interaction', { visibility: 'private', witnesses, importance: a.memory });
+        saveGame();
+    };
     sending = true;
     notify();
     try {
@@ -541,6 +558,7 @@ ACT['spr-perform'] = async () => {
                 applyCharacter(g, w, m.who, effects);
                 saveGame();
             }
+            remember(accepted ? 'accepted' : 'declined');
             if (accepted && a.image)
                 void show(m.who, a.image, slot, undefined, media).catch(() => toast('Media unavailable.', 'warn'));
             (await import('../sim/prompt.js')).refreshPrompt();
@@ -580,6 +598,7 @@ ACT['spr-perform'] = async () => {
                 applyCharacter(g, w, m.who, a.character);
                 saveGame();
             }
+            remember('requested');
             m.choice = undefined;
             try {
                 const { refreshPrompt } = await import('../sim/prompt.js');
@@ -595,7 +614,9 @@ ACT['spr-perform'] = async () => {
                 await (await import('../sim/game.js')).syncScene();
             return;
         }
-        await Promise.all([a.image ? show(m.who, a.image, slot) : undefined, ctx().executeSlashCommandsWithOptions('/send ' + text + ' | /trigger', { handleParserErrors: true, handleExecutionErrors: true })]);
+        const [, result] = await Promise.all([a.image ? show(m.who, a.image, slot) : undefined, ctx().executeSlashCommandsWithOptions('/send ' + text + ' | /trigger', { handleParserErrors: true, handleExecutionErrors: true })]);
+        if (!result?.isError && !result?.isAborted && chat()[first]?.is_user && !chat()[first].is_system)
+            remember('requested');
     }
     catch {
         toast('Could not complete interaction.', 'warn');

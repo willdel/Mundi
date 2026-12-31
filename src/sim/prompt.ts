@@ -180,6 +180,9 @@ export function sceneBlocks(): Built[] {
     const here = scenePlace(g, w);   // (homerooms) the home with the room you're in: "My home › Shared kitchen"
     const present = sceneHere(g, w);
     const listeners=audience(g,present);
+    const latest=chat().at(-1), seen=latest?.extra?.mundiAudience;
+    const topic=seen?.player===personaName() && listeners.every(r=>seen.people?.includes(r.avatar))
+        ? String(latest.mes??'').slice(-300) : '';
     const met = present.filter(r => r.met);
     const pc = promptCfg();
     const intimate = blocksOf(w, g).some(b => b.id === 'intimate') ? profileLines(g, w, here, present) : { lines: [], limits: '' };
@@ -206,7 +209,7 @@ export function sceneBlocks(): Built[] {
         world: [worldLine(g, w), festivalLine(g, w), realmLine(g, w), skiesLine(g, w), ...legendLines(g, w)],
         diary: present.length ? [] : diaryLines(g),
         personalKnowledge: [personalContext(g,w,listeners,personaName())],
-        memories: [...memoryLines(g, w, listeners, personaName()), ...placeMemoryLines(g, w, present)],
+        memories: [...memoryLines(g, w, listeners, personaName(),topic), ...placeMemoryLines(g, w, present)],
         plans: [...fixLines(g, present), ...planLines(g, present, w), busyLine(g, w, present), visitorLine(g, w, present)],
         language: languageLines(g, w, present),
         focus: [eventLine(g, w), combatLine(g, w), prisonLine(g, w), ...towerLines(g, w), ...contractLines(g, w), ...institutionLines(g, w), focusLine(g, w, present, bg), ...whyHereLines(g, w, present), ...questLines(g), ...sceneLines.flatMap(f => f(g, w, present))],
@@ -277,6 +280,8 @@ export function refreshPrompt() {
     setPrompt(PROMPT_KEY, sceneText());
     if (g && w && sceneBlocks().find(b => b.id === 'moments')?.state === 'sent') markSent(momentsFor(g, w, sceneHere(g, w)), chat().length);
 }
+// Refresh topic ranking before the next reply without advancing goals or clocks.
+export function refreshRecall() { setPrompt(PROMPT_KEY,sceneText()); }
 export const clearPrompt = () => setPrompt(PROMPT_KEY, '');
 export const speakerName = (avatar: string) => nameOf(avatar);
 

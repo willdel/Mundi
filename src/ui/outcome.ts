@@ -25,7 +25,7 @@ export async function decide(g:Save,w:WorldDef,who:string,a:Interaction,text:str
     const preferences=adult ? relOf(g).people[idOf(g,who)]?.intimate : undefined;
     const present=audience(g,sceneHere(g,w));
     const recall=present.some(r=>r.avatar===who) && !(settings() as any).promptCfg?.off?.includes('memories')
-        ? memoryLines(g,w,present,personaName())[0] : undefined;
+        ? memoryLines(g,w,present,personaName(),text)[0] : undefined;
     const knowledge=personalOn() && present.length===1 && present[0].avatar===who ? personalContext(g,w,present,personaName()) : '';
     const prompt=JSON.stringify({
         knowledge:knowledge||undefined,recall,

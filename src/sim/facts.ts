@@ -4,7 +4,7 @@
 // the scene right now, and the Journal lists them all, in order, without asking the AI anything.
 // A fact's text is an English template ("{u} met {0} at {1}."): {u} is the player (their name for the AI, "You" on
 // screen), {0}, {1}… the names in it. It is translated on screen like the rest of Mundi.
-import { nowAbs, type Save } from '../core/store.js';
+import { cfg, type MemoryWeight, nowAbs, type Save } from '../core/store.js';
 import type { WorldDef } from '../core/world.js';
 import { placeOf, playerHomeId } from './places.js';
 import { personaName } from '../st/bridge.js';
@@ -44,22 +44,47 @@ export function tell(f:Fact, avatar:string) {
     if (!knows(f,avatar)) k.informed.push(avatar);
 }
 
-export interface Fact { awareness?: Awareness; id: string; at: number; place: string; who: string[]; t: string; a?: string[]; kind?: string; u?: string; forgot?: string[] }   // u: who "{u}" was (the one being played then); forgot: who no longer remembers it (A fresh start)
+export const memoryFields={
+    routineDays:['Routine recall (days)',7,1,365],
+    importantDays:['Important recall (days)',30,1,365],
+    limit:['Maximum facts',6,1,12],
+    characters:['Fact text (characters)',600,100,1800]
+} as const;
+
+export function memoryOptions(g:Save) {
+    const options=cfg(g).memory;
+    function value(k:keyof typeof memoryFields) {
+        const [,fallback,min,max]=memoryFields[k], n=options?.[k];
+        return typeof n==='number' && Number.isFinite(n) ? Math.max(min,Math.min(max,Math.round(n))) : fallback;
+    }
+    return {routineDays:value('routineDays'),importantDays:value('importantDays'),
+        limit:value('limit'),characters:value('characters'),conversations:options?.conversations===true};
+}
+
+// Templates are engine-authored, so old saves get the same milestones without rewriting the journal.
+function weight(kind:string|undefined,t:string):MemoryWeight {
+    if (kind==='meet' || ((kind==='love'||kind==='life') &&
+        /started dating|got engaged|got married|got divorced|broke up|called off their engagement|started something casual|stopped seeing each other/.test(t))) return 'milestone';
+    return ['family','gift','love','life','goal','crisis'].includes(kind??'')?'important':'routine';
+}
+export const importanceOf=(f:Fact)=>f.importance??weight(f.kind,f.t);
+
+export interface Fact { importance?: MemoryWeight; awareness?: Awareness; id: string; at: number; place: string; who: string[]; t: string; a?: string[]; kind?: string; u?: string; forgot?: string[] }   // u: who "{u}" was (the one being played then); forgot: who no longer remembers it (A fresh start)
 
 
 export const facts = (g: Save): Fact[] => (((g as any).facts ??= []) as Fact[]);
 
 // Writes a fact. `who`: the people it is about (their avatars); `place`: where it happened (by default, here).
-export function note(g: Save, t: string, a: string[] = [], who: string[] = [], place = g.player.loc, kind = 'event', access:Access={}): Fact {
+export function note(g: Save, t: string, a: string[] = [], who: string[] = [], place = g.player.loc, kind = 'event', access:Access & {importance?:MemoryWeight}={}): Fact {
     const store=g as Save & {factSequence?:number};
     store.factSequence=Math.max(store.factSequence??0,facts(g).length)+1;
-    const f: Fact = { awareness:awareness(who,access,kind,place), id: `k${nowAbs(g)}_${store.factSequence}`, at: nowAbs(g), place, who: [...new Set(who)], t, a, kind, u: seenAs.map(f => f(g)).find(Boolean) || personaName() };
+    const f: Fact = { importance:access.importance??weight(kind,t), awareness:awareness(who,access,kind,place), id: `k${nowAbs(g)}_${store.factSequence}`, at: nowAbs(g), place, who: [...new Set(who)], t, a, kind, u: seenAs.map(f => f(g)).find(Boolean) || personaName() };
     const list = facts(g);
     // Match the people and their access as well as the event text.
     // the same thing twice in a row (two clicks) is one fact
     const last = list.at(-1);
     if (last && last.place===place && last.kind===kind && last.u===f.u && !last.forgot?.length &&
-        last.t===f.t && f.at>=last.at && f.at-last.at<30 &&
+        importanceOf(last)===f.importance && last.t===f.t && f.at>=last.at && f.at-last.at<30 &&
         JSON.stringify(last.a)===JSON.stringify(f.a) && JSON.stringify(last.who)===JSON.stringify(f.who) &&
         JSON.stringify(knowledgeOf(last))===JSON.stringify(f.awareness)) return last;
     list.push(f);
@@ -85,21 +110,38 @@ export function forgetFacts(g: Save, avatar: string) {
 
 // The shared generation prompt is visible to every character, including strangers.
 // Select once for the entire scene, independent of the number of people present.
-export function memoryLines(g: Save, w: WorldDef, present: { avatar: string; name: string }[], me: string): string[] {
+export function memoryLines(g: Save, w: WorldDef, present: { avatar: string; name: string }[], me: string, topic=""): string[] {
     if (!present.length) return [];
-    const selected:string[]=[];
-    const list=facts(g);
-    let remaining=600;
-    for (let i=list.length-1;i>=0 && selected.length<6 && remaining>20;i--) {
-        const f=list[i], k=knowledgeOf(f);
-        if (f.at>nowAbs(g) || !present.every(r=>knows(f,r.avatar))) continue;
-        if (k.visibility==='public' && f.place!==g.player.loc && !present.some(r=>f.who.includes(r.avatar))) continue;
-        const line=`(day ${Math.floor(f.at/1440)}, ${placeName(g,w,f.place)}) ${factText(f,me)}`.replace(/\s+/g,' ');
+    const opt=memoryOptions(g), now=nowAbs(g);
+    const ignore=new Set(['this','that','they','your','with','have','what','when','about','from','said','remember','would','their','there','were','could','will']);
+    const terms=new Set((topic.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu)??[]).filter(word=>!ignore.has(word)));
+    const ranked:{f:Fact;score:number}[]=[];
+    for (const f of facts(g)) {
+        const importance=importanceOf(f), age=(now-f.at)/1440;
+        if (age<0 || (importance!=='milestone' && age>=(importance==='routine'?opt.routineDays:opt.importantDays))) continue;
+        if (!present.every(r=>knows(f,r.avatar))) continue;
+        if (knowledgeOf(f).visibility==='public' && f.place!==g.player.loc && !present.some(r=>f.who.includes(r.avatar))) continue;
+        const related=terms.size && factText(f,me).toLowerCase().match(/[\p{L}\p{N}]{4,}/gu)?.some(word=>terms.has(word));
+        const score=(related?10:0)+(importance==='milestone'?3:importance==='important'?2:0)
+            +(f.place===g.player.loc?1:0)+5/(1+age);
+        ranked.push({f,score});
+    }
+    ranked.reverse().sort((a,b)=>b.score-a.score);
+    const selected:{text:string;at:number}[]=[];
+    const seen=new Set<string>();
+    let remaining=opt.characters;
+    for (const {f} of ranked) {
+        if (selected.length>=opt.limit || remaining<20) break;
+        const body=factText(f,me).replace(/\s+/g,' ');
+        if (seen.has(body)) continue;
+        const line=`(day ${Math.floor(f.at/1440)}, ${placeName(g,w,f.place)}) ${body}`;
         if (line.length>remaining && selected.length) continue;
-        selected.unshift(line.length>remaining?line.slice(0,remaining-1)+'…':line);
-        remaining-=line.length+1;
+        const text=line.length>remaining?line.slice(0,remaining-1)+'…':line;
+        selected.push({text,at:f.at});
+        seen.add(body);
+        remaining-=text.length+1;
     }
     if (!selected.length) return [];
     const owner=present.length===1 ? present[0].name.slice(0,48)+' remembers' : 'Everyone here remembers';
-    return [`What ${owner}: ${selected.join(' ')}`];
+    return [`What ${owner}: ${selected.sort((a,b)=>a.at-b.at).map(x=>x.text).join(' ')}`];
 }

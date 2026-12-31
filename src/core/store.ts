@@ -178,10 +178,19 @@ export interface InteractionResponse {
     decline?: string;
     refused?: CharacterRule;
 }
-export interface Interaction { response?: InteractionResponse; character?: CharacterRule; terms?: InteractionTerms; rules?: InteractionRules; label: string; category: string; image: string; template: string; enabled: boolean }
+export type MemoryWeight = 'routine'|'important'|'milestone';
+export interface MemoryOptions {
+    conversations?:boolean;
+    routineDays?:number;
+    importantDays?:number;
+    limit?:number;
+    characters?:number;
+}
+export interface Interaction { memory?:MemoryWeight|'off'; response?: InteractionResponse; character?: CharacterRule; terms?: InteractionTerms; rules?: InteractionRules; label: string; category: string; image: string; template: string; enabled: boolean }
 export interface WorldCfg {
     privacy?: Record<string,{level?:PrivacyLevel;entry?:EntryAccess}>;
     meterDisplay?: 'numeric'|'descriptive'|'hidden';
+    memory?: MemoryOptions;
     meterContext?: boolean;
     meterMinutes?: number;
     adultMeters?: Record<string, import('../sim/adultmeters.js').MeterAnchor>;

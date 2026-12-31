@@ -379,8 +379,10 @@ function clean(x) {
     const rules = x.rules === undefined ? {} : validateRules(x.rules);
     const terms = x.terms === undefined ? undefined : validateTerms(x.terms);
     const character = normalizeCharacterRule(x.character);
+    if (x.memory !== undefined && !['off', 'routine', 'important', 'milestone'].includes(x.memory))
+        throw Error('Invalid memory setting.');
     const response = responseSettings(x.response, image);
-    return { label, category, template, image, ...(response ? { response } : {}), enabled: x.enabled, ...(character ? { character } : {}), ...(terms ? { terms } : {}), ...(Object.keys(rules).length ? { rules } : {}) };
+    return { label, category, template, image, ...(x.memory ? { memory: x.memory } : {}), ...(response ? { response } : {}), enabled: x.enabled, ...(character ? { character } : {}), ...(terms ? { terms } : {}), ...(Object.keys(rules).length ? { rules } : {}) };
 }
 export function mergeLibrary(current, text) {
     const data = JSON.parse(text);
@@ -428,6 +430,9 @@ export function interactionTab(g) {
         <small>Use {character} for the selected character’s name. The player reviews the message before sending.</small>
         ${field('image', 'Event label or video filename (optional)')}
         <small>Use hug for event_hug.webp, or hug.webm for a video. Leave empty to send only the message.</small>
+        <label>Remember interaction<select data-input="ix-memory">
+        ${Object.entries({ routine: 'Routine', important: 'Important', milestone: 'Permanent milestone', off: 'Do not create a fact' }).map(([k, v]) => `<option value="${k}" ${(x.memory ?? 'routine') === k ? 'selected' : ''}>${v}</option>`).join('')}
+        </select></label><small>Records the request or confirmed outcome. Chat history is separate.</small>
         ${responsePanel(x.response)}
         ${characterPanel('ix', x.character)}
         ${termsEditor(g, x.terms ?? {})}
@@ -447,6 +452,8 @@ export function interactionTab(g) {
 INPUT['ix-search'] = el => { search = el.value; notify(); };
 INPUT['ix-character'] = el => { if (draft)
     editCharacter(draft.item, el); };
+INPUT['ix-memory'] = el => { if (draft)
+    draft.item.memory = el.value; };
 INPUT['ix-enabled'] = el => { if (draft)
     draft.item.enabled = el.checked; };
 INPUT['ix-field'] = el => {

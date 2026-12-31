@@ -1,9 +1,9 @@
 import { cancelEncounter, queueEncounter, resetVisit } from './ui/encounters.js';
-import { clearSpriteEvents, receivedEvent, importSpriteSettings, registerEventCommand } from './ui/spriteevents.js';
+import { interactionSending, clearSpriteEvents, receivedEvent, importSpriteSettings, registerEventCommand } from './ui/spriteevents.js';
 // Mundi: an open-world RPG creator for SillyTavern. Entry point: waits for SillyTavern, mounts the screen,
 // adds the launcher and follows SillyTavern's events (generation, streaming, chat changes).
 import { ctx, on, scenarioOpen, openChatRef, chat, deleteMessageAt } from './st/bridge.js';
-import { settings, saveSettings, state, notify, game, toast } from './core/store.js';
+import { cfg, settings, saveSettings, state, notify, game, toast } from './core/store.js';
 import { loadAllWorlds } from './core/world.js';
 import { setLang } from './core/tr.js';
 import './core/saves.js'; // save safety: migrations, backups and repairs when a save is opened
@@ -155,6 +155,11 @@ function follow() {
         }
         else
             chatSent(g, m);
+        if (state.open && m.extra?.mundiAudience && !interactionSending()) {
+            const { refreshRecall } = await import('./sim/prompt.js');
+            if (game() === g && state.open)
+                refreshRecall();
+        }
     });
     // the reply to your line is done (all of the group's answers, or stopped): its minutes pass
     const settle = () => void import('./sim/chattime.js').then(async (x) => { if (await x.chatSettle())
@@ -181,6 +186,8 @@ function follow() {
             return;
         const { markMet } = await import('./sim/game.js');
         const { talkedWith } = await import('./sim/social.js');
+        if (!interactionSending() && cfg(g).memory?.conversations)
+            void import('./sim/capture.js').then(x => x.captureExchange(g, id, who)).catch(() => { });
         talkedWith(g, who);
         if (markMet(g, who))
             redraw();
